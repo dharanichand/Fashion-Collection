@@ -1,0 +1,81 @@
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { authAPI } from '../api';
+
+const AppContext = createContext();
+
+export const AppProvider = ({ children }) => {
+  const [user, setUser] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('fc_user')); } catch { return null; }
+  });
+  const [cart, setCart] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('fc_cart')) || []; } catch { return []; }
+  });
+  const [wishlist, setWishlist] = useState([]);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [toasts, setToasts] = useState([]);
+
+  useEffect(() => {
+    localStorage.setItem('fc_cart', JSON.stringify(cart));
+  }, [cart]);
+
+  const showToast = useCallback((message, type = 'info') => {
+    const id = Date.now();
+    setToasts(prev => [...prev, { id, message, type }]);
+    setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), 3500);
+  }, []);
+
+  const login = (data) => {
+    setUser(data.user);
+    localStorage.setItem('fc_token', data.token);
+    localStorage.setItem('fc_user', JSON.stringify(data.user));
+  };
+
+  const logout = () => {
+    setUser(null);
+    localStorage.removeItem('fc_token');
+    localStorage.removeItem('fc_user');
+    showToast('Logged out successfully', 'info');
+  };
+
+  const addToCart = (product, quantity = 1) => {
+    setCart(prev => {
+      const existing = prev.find(i => i._id === product._id);
+      if (existing) {
+        return prev.map(i => i._id === product._id ? { ...i, quantity: i.quantity + quantity } : i);
+      }
+      return [...prev, { ...product, quantity }];
+    });
+    showToast(`${product.name} added to cart`, 'success');
+    setCartOpen(true);
+  };
+
+  const removeFromCart = (id) => setCart(prev => prev.filter(i => i._id !== id));
+
+  const updateQty = (id, qty) => {
+    if (qty < 1) return removeFromCart(id);
+    setCart(prev => prev.map(i => i._id === id ? { ...i, quantity: qty } : i));
+  };
+
+  const clearCart = () => setCart([]);
+
+  const cartCount = cart.reduce((a, i) => a + i.quantity, 0);
+  const cartTotal = cart.reduce((a, i) => a + i.price * i.quantity, 0);
+
+  return (
+    <AppContext.Provider value={{
+      user, login, logout,
+      cart, addToCart, removeFromCart, updateQty, clearCart, cartCount, cartTotal,
+      cartOpen, setCartOpen,
+      wishlist, setWishlist,
+      toasts, showToast
+    }}>
+      {children}
+    </AppContext.Provider>
+  );
+};
+
+export const useApp = () => {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error('useApp must be used within AppProvider');
+  return ctx;
+};
