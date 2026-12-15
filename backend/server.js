@@ -1,0 +1,71 @@
+const path = require('path');
+const fs = require('fs');
+const express = require('express');
+const cors = require('cors');
+const helmet = require('helmet');
+const compression = require('compression');
+const morgan = require('morgan');
+const rateLimit = require('express-rate-limit');
+const { config, validate } = require('./config/env');
+const connectDB = require('./config/db');
+
+validate();
+const app = express();
+app.set('trust proxy', 1); // Render / Railway / Nginx sit in front of the app
+
+app.use(helmet({ contentSecurityPolicy: false, crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+app.use(compression());
+if (!config.isProd) app.use(morgan('dev'));
+app.use(cors({
+  origin: (origin, cb) => (!origin || config.clientUrls.includes(origin) ? cb(null, true) : cb(null, false)),
+  credentials: true,
+}));
+
+// Webhook needs the raw body, so it is mounted BEFORE express.json()
+app.use('/api/payment', require('./routes/webhook'));
+
+app.use(express.json({ limit: '1mb' }));
+
+const limiter = (windowMin, max, message) => rateLimit({
+  windowMs: windowMin * 60 * 1000, max, standardHeaders: true, legacyHeaders: false,
+  message: { success: false, message },
+});
+app.use('/api', limiter(15, 600, 'Too many requests. Please slow down.'));
+app.use('/api/auth/login', limiter(15, 15, 'Too many login attempts. Try again in 15 minutes.'));
+app.use('/api/auth/register', limiter(60, 15, 'Too many sign-ups from this network. Try again later.'));
+
+app.use('/api/config', require('./routes/config'));
+app.use('/api/auth', require('./routes/auth'));
+app.use('/api/products', require('./routes/products'));
+app.use('/api/orders', require('./routes/orders'));
+app.use('/api/admin', require('./routes/admin'));
+
+app.get('/api/health', (req, res) => res.json({ success: true, message: 'API is running', time: new Date() }));
+app.use('/api', (req, res) => res.status(404).json({ success: false, message: 'Not found' }));
+
+// In production the same server also serves the built React site (one deploy, no CORS problems)
+const dist = path.join(__dirname, '..', 'frontend', 'dist');
+if (fs.existsSync(path.join(dist, 'index.html'))) {
+  app.use(express.static(dist, { maxAge: '7d', index: false }));
+  app.get('*', (req, res) => res.sendFile(path.join(dist, 'index.html')));
+}
+
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+  if (err.status && err.status < 500) return res.status(err.status).json({ success: false, message: err.message });
+  if (err.name === 'ValidationError') return res.status(400).json({ success: false, message: Object.values(err.errors)[0]?.message || err.message });
+  if (err.name === 'MulterError' || /Only JPG/.test(err.message)) return res.status(400).json({ success: false, message: err.message });
+  console.error(err);
+  res.status(err.status || 500).json({ success: false, message: config.isProd ? 'Something went wrong. Please try again.' : err.message });
+});
+
+const start = async () => {
+  await connectDB();
+  app.listen(config.port, () => {
+    console.log(`\n✨ ${config.store.name} API on port ${config.port} (${config.isProd ? 'production' : 'development'})`);
+    console.log(`   Online payments: ${config.razorpayEnabled ? 'ON' : 'OFF (add Razorpay keys)'} | COD: ${config.cod.enabled ? 'ON' : 'OFF'} | Image upload: ${config.cloudinaryEnabled ? 'ON' : 'OFF'}`);
+  });
+};
+
+if (require.main === module) start();
+module.exports = app;

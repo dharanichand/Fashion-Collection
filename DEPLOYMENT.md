@@ -1,0 +1,49 @@
+# Going live (free tier friendly)
+
+You need accounts on: **GitHub** (code), **MongoDB Atlas** (database), **Render** (hosting). Optional: **Razorpay** (online payments), **Cloudinary** (product photo upload), **Google Cloud** (Google login).
+
+## 1. Database — MongoDB Atlas
+1. Create a free **M0** cluster → *Database Access*: add a user + password → *Network Access*: allow `0.0.0.0/0`.
+2. *Connect → Drivers* → copy the connection string, put your password in it and add a database name:
+   `mongodb+srv://USER:PASS@cluster0.xxxxx.mongodb.net/fashioncollections`
+
+## 2. Host — Render
+1. Render → **New → Blueprint** → choose this GitHub repo (it reads `render.yaml`).
+2. Fill the environment variables it asks for:
+   - `MONGODB_URI` — from step 1
+   - `CLIENT_URL` — your site URL, e.g. `https://fashion-collections.onrender.com` (add your own domain later, comma separated)
+   - `STORE_PHONE`, `STORE_WHATSAPP` (country code, digits only: `919876543210`), `STORE_EMAIL`, `STORE_ADDRESS`, `STORE_INSTAGRAM`
+3. Deploy. Open `https://<your-app>.onrender.com/api/health` — it should say the API is running.
+4. Create your admin login. In Render → your service → **Shell**:
+   `npm run create-admin -- you@gmail.com "StrongPassword" "Owner Name"`
+5. Open the site → log in → **/admin** → add your real products. (Optional: `npm run seed` first to see demo products, then delete them.)
+
+> Free Render services sleep after ~15 minutes without visitors, so the first visit can take ~30 seconds. A paid instance (~$7/month) removes that.
+
+## 3. Online payments — Razorpay
+1. Sign up at razorpay.com, complete KYC (needed for live money). Start with **Test mode** keys (`rzp_test_…`).
+2. Set `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` in Render → redeploy. The "Pay online" option appears automatically.
+3. Webhook (so payments are confirmed even if a customer closes the tab): Razorpay Dashboard → *Settings → Webhooks → Add*:
+   URL `https://<your-site>/api/payment/webhook`, events `payment.captured` and `order.paid`, choose a secret and set the same value as `RAZORPAY_WEBHOOK_SECRET`.
+4. Test with Razorpay's test UPI/cards, then switch the two keys to `rzp_live_…`.
+
+## 4. Product photo upload (optional)
+Create a free Cloudinary account and set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`. The admin product form then lets you upload photos from your phone. Without it you can still paste image links.
+
+## 5. Google login (optional)
+Google Cloud Console → *APIs & Services → Credentials → OAuth client ID (Web)* → add your site URL under *Authorised JavaScript origins* → set `GOOGLE_CLIENT_ID` in Render.
+
+## 6. Your own domain
+Render → *Settings → Custom Domains*, add the DNS records it shows, then add the domain to `CLIENT_URL`.
+
+## Day-to-day for the owner
+- **New order** → Admin → Orders → open it → *Confirm* → pack → set courier + tracking number → *Shipped* → later *Delivered*. COD orders become "paid" when marked delivered.
+- **Stock** → Admin → Products → edit the stock number inline. Sold-out items show "Sold out" automatically.
+- **Prices, delivery charge, COD limit** → change in Render environment variables (no code).
+
+## Before taking real money — checklist
+- [ ] Razorpay live keys + webhook set
+- [ ] Real products, photos and prices added
+- [ ] `STORE_*` details filled in (they appear on Contact, Footer, Policies)
+- [ ] Read the Terms / Privacy / Shipping & Returns pages and adjust wording to your shop's real policy (they are sensible defaults, not legal advice)
+- [ ] Placed a test COD order and a test online order end to end

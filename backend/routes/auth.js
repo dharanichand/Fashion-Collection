@@ -1,0 +1,103 @@
+const express = require('express');
+const jwt = require('jsonwebtoken');
+const { OAuth2Client } = require('google-auth-library');
+const User = require('../models/User');
+const { protect } = require('../middleware/auth');
+const { config } = require('../config/env');
+const asyncHandler = require('../lib/asyncHandler');
+const { validate, z, phone, pincode } = require('../lib/validate');
+
+const router = express.Router();
+const googleClient = new OAuth2Client(config.googleClientId);
+
+const generateToken = (id) => jwt.sign({ id }, config.jwtSecret, { expiresIn: '30d' });
+const safeUser = (u) => ({
+  id: u._id, name: u.name, email: u.email, phone: u.phone,
+  role: u.role, avatar: u.avatar, authProvider: u.authProvider, address: u.address,
+});
+
+const email = z.string().trim().toLowerCase().email('Enter a valid email');
+const password = z.string().min(8, 'Password must be at least 8 characters').max(100);
+
+router.post('/register', validate(z.object({
+  name: z.string().trim().min(2, 'Enter your name').max(80),
+  email, password,
+  phone: phone.optional().or(z.literal('')),
+})), asyncHandler(async (req, res) => {
+  const { name, email, password, phone } = req.body;
+  if (await User.findOne({ email })) {
+    return res.status(400).json({ success: false, message: 'Email already registered. Please log in.' });
+  }
+  const user = await User.create({ name, email, password, phone: phone || undefined, authProvider: 'local' });
+  res.status(201).json({ success: true, message: 'Account created', token: generateToken(user._id), user: safeUser(user) });
+}));
+
+router.post('/login', validate(z.object({ email, password: z.string().min(1).max(100) })),
+  asyncHandler(async (req, res) => {
+    const user = await User.findOne({ email: req.body.email }).select('+password');
+    if (!user || !(await user.comparePassword(req.body.password))) {
+      return res.status(401).json({ success: false, message: 'Invalid email or password' });
+    }
+    res.json({ success: true, message: 'Login successful', token: generateToken(user._id), user: safeUser(user) });
+  }));
+
+router.post('/google', validate(z.object({ credential: z.string().min(10) })), asyncHandler(async (req, res) => {
+  if (!config.googleClientId) {
+    return res.status(400).json({ success: false, message: 'Google login is not configured on the server.' });
+  }
+  let payload;
+  try {
+    const ticket = await googleClient.verifyIdToken({ idToken: req.body.credential, audience: config.googleClientId });
+    payload = ticket.getPayload();
+  } catch (e) {
+    return res.status(401).json({ success: false, message: 'Google login failed. Please try again.' });
+  }
+  if (!payload?.email || !payload.email_verified) {
+    return res.status(401).json({ success: false, message: 'Google email is not verified' });
+  }
+  const mail = payload.email.toLowerCase();
+  let user = await User.findOne({ email: mail });
+  if (user) {
+    user.googleId = user.googleId || payload.sub;
+    user.avatar = user.avatar || payload.picture;
+    await user.save({ validateBeforeSave: false });
+  } else {
+    user = await User.create({
+      name: payload.name || mail.split('@')[0], email: mail,
+      googleId: payload.sub, avatar: payload.picture, authProvider: 'google',
+    });
+  }
+  res.json({ success: true, message: 'Google login successful', token: generateToken(user._id), user: safeUser(user) });
+}));
+
+router.get('/profile', protect, (req, res) => res.json({ success: true, user: safeUser(req.user) }));
+
+router.put('/profile', protect, validate(z.object({
+  name: z.string().trim().min(2).max(80).optional(),
+  phone: phone.optional().or(z.literal('')),
+  address: z.object({
+    street: z.string().trim().max(200).optional(),
+    city: z.string().trim().max(80).optional(),
+    state: z.string().trim().max(80).optional(),
+    pincode: pincode.optional().or(z.literal('')),
+  }).optional(),
+})), asyncHandler(async (req, res) => {
+  const user = await User.findByIdAndUpdate(req.user._id, { $set: req.body }, { new: true, runValidators: true }).select('-password');
+  res.json({ success: true, user: safeUser(user) });
+}));
+
+router.put('/password', protect, validate(z.object({
+  currentPassword: z.string().max(100).optional(),
+  newPassword: password,
+})), asyncHandler(async (req, res) => {
+  const user = await User.findById(req.user._id).select('+password');
+  if (user.password && !(await user.comparePassword(req.body.currentPassword || ''))) {
+    return res.status(400).json({ success: false, message: 'Current password is incorrect' });
+  }
+  user.password = req.body.newPassword;
+  if (user.authProvider === 'google') user.authProvider = 'local';
+  await user.save();
+  res.json({ success: true, message: 'Password updated' });
+}));
+
+module.exports = router;
