@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 760" fill="none">
+<defs>
+  <radialGradient id="room" cx=".42" cy=".33" r=".82"><stop stop-color="#4a5550"/><stop offset=".54" stop-color="#263632"/><stop offset="1" stop-color="#111c1c"/></radialGradient>
+  <radialGradient id="velvet" cx=".49" cy=".3" r=".65"><stop stop-color="#66736a"/><stop offset=".42" stop-color="#46534c"/><stop offset=".76" stop-color="#25332f"/><stop offset="1" stop-color="#182423"/></radialGradient>
+  <linearGradient id="gold" x1="200" y1="105" x2="525" y2="580" gradientUnits="userSpaceOnUse"><stop stop-color="#ffe4ab"/><stop offset=".19" stop-color="#d6a55c"/><stop offset=".42" stop-color="#aa6e2e"/><stop offset=".57" stop-color="#ffe1a1"/><stop offset=".75" stop-color="#95602b"/><stop offset=".91" stop-color="#e2ad62"/><stop offset="1" stop-color="#f5d99a"/></linearGradient>
+  <radialGradient id="ruby" cx=".36" cy=".27" r=".66"><stop stop-color="#e5a39a"/><stop offset=".39" stop-color="#a84550"/><stop offset=".78" stop-color="#64303b"/><stop offset="1" stop-color="#3d202b"/></radialGradient>
+  <pattern id="weave" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0 1.5h5M1.5 0v5" stroke="#e3dfc1" stroke-opacity=".035" stroke-width=".55"/></pattern>
+  <path id="bust" d="M276 63C297 48 339 41 360 41c29 0 65 7 84 22l-8 58c0 29 13 46 40 60l125 59c83 42 92 84 92 124 0 98-99 224-333 262C127 588 27 462 27 364c0-40 10-82 92-124l125-59c27-14 40-31 40-60z"/>
+  <path id="inner" d="M252 153C247 259 277 351 360 390c82-39 113-131 108-237"/>
+  <path id="outer" d="M240 159c-16 120 20 221 120 274 100-53 136-154 120-274"/>
+  <g id="bud"><path d="M0-13C7-12 12-4 7 3L0 10-7 3c-5-7 0-15 7-16Z" fill="#a5743e" stroke="#f2cc84" stroke-width="1.1"/><path d="M0-8C5-7 7-3 4 1l-4 5-4-5c-3-4-1-8 4-9Z" fill="url(#ruby)"/><circle cy="14" r="2" fill="#ebbe76"/></g>
+  <g id="glint"><path d="M0-7c0 5 2 7 7 7-5 0-7 2-7 7 0-5-2-7-7-7 5 0 7-2 7-7Z" fill="#f4d298"/></g>
+</defs>
+<path fill="url(#room)" d="M0 0h720v760H0z"/>
+<path d="M28 737V381C28 186 178 40 360 40s332 146 332 341v356M46 737V381c0-185 141-324 314-324s314 139 314 324v356" stroke="#e8c88f" stroke-opacity=".24"/>
+<path d="M61 737h598M84 704h552" stroke="#e8c88f" stroke-opacity=".16"/>
+<ellipse cx="360" cy="662" rx="305" ry="70" fill="#101716" opacity=".64"/>
+<use href="#bust" fill="#111a1a" transform="translate(0 19)"/>
+<use href="#bust" fill="url(#velvet)" stroke="#69776b" stroke-width="1"/>
+<use href="#bust" fill="url(#weave)"/>
+<path d="M279 86c45-22 115-22 161 0m-167 16c34-19 141-19 174 0" stroke="#adb4a3" stroke-opacity=".3"/>
+<g transform="translate(0 3)" stroke="#181c1c" stroke-width="9" opacity=".85"><use href="#inner"/><use href="#outer"/></g>
+<g stroke="url(#gold)" stroke-linecap="round"><use href="#inner" stroke-width="5.5"/><use href="#outer" stroke-width="7"/><use href="#inner" stroke="#fae1a8" stroke-width="2.4" stroke-dasharray="1 7"/><use href="#outer" stroke="#f9d48a" stroke-width="3.2" stroke-dasharray="1 8"/></g>
+<g><use href="#bud" transform="translate(247 263) rotate(-25)"/><use href="#bud" transform="translate(257 295) rotate(-30)"/><use href="#bud" transform="translate(274 326) rotate(-36)"/><use href="#bud" transform="translate(296 353) rotate(-45)"/><use href="#bud" transform="translate(325 377) rotate(-50)"/><use href="#bud" transform="translate(473 263) rotate(25)"/><use href="#bud" transform="translate(463 295) rotate(30)"/><use href="#bud" transform="translate(446 326) rotate(36)"/><use href="#bud" transform="translate(424 353) rotate(45)"/><use href="#bud" transform="translate(395 377) rotate(50)"/>
+<use href="#bud" transform="translate(242 298) rotate(-26) scale(1.12)"/><use href="#bud" transform="translate(253 333) rotate(-34) scale(1.12)"/><use href="#bud" transform="translate(273 365) rotate(-43) scale(1.12)"/><use href="#bud" transform="translate(302 398) rotate(-48) scale(1.12)"/><use href="#bud" transform="translate(478 298) rotate(26) scale(1.12)"/><use href="#bud" transform="translate(467 333) rotate(34) scale(1.12)"/><use href="#bud" transform="translate(447 365) rotate(43) scale(1.12)"/><use href="#bud" transform="translate(418 398) rotate(48) scale(1.12)"/></g>
+<g transform="translate(360 448)">
+<path d="M0-53C14-36 44-38 51-10c9 32-21 52-51 63-30-11-60-31-51-63 7-28 37-26 51-43Z" fill="#362c25" stroke="#dcb370" stroke-width="5"/>
+<path d="M0-42C15-27 37-29 40-7c5 23-16 40-40 48-24-8-45-25-40-48 3-22 25-20 40-35Z" stroke="#f2cc86" stroke-dasharray="1 5" stroke-width="3" stroke-linecap="round"/>
+<circle cy="-3" r="25" fill="#815b38" stroke="#f2cc86" stroke-width="2"/><path d="m0-22 13 7 5 14L7 15-8 13-17 0l4-14Z" fill="url(#ruby)" stroke="#e2ae76" stroke-width="1.5"/><path d="m0-22 7 13L-8 13m21-28L7-9l11 8m-35 1L-3-6l10-3v24" stroke="#f4b5a2" stroke-opacity=".48"/>
+<path d="M0 51c-16 14-16 28 0 38 16-10 16-24 0-38Z" fill="url(#ruby)" stroke="#cf9c55" stroke-width="3"/>
+<circle cy="-56" r="5" fill="#f0d3a2"/><circle cy="90" r="3" fill="#e7bd7f"/>
+</g>
+<use href="#glint" transform="translate(310 348) scale(1.25)"/><use href="#glint" transform="translate(410 436) scale(.72)"/><use href="#glint" transform="translate(461 263) scale(.7)"/>
+<path fill="url(#weave)" d="M0 0h720v760H0z"/>
+</svg>

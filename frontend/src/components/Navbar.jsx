@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { ShoppingBag, Heart, User, Search, Menu, X, LogOut, Package, Sun, Moon } from 'lucide-react';
+import { ShoppingBag, Heart, User, Search, Menu, X, LogOut, Package } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useStore } from '../context/StoreContext';
 const logoMarkImg = '/fashion-logo-mark.png';
@@ -9,18 +9,18 @@ const Navbar = () => {
   const { user, logout, cartCount, wishlistCount, setCartOpen } = useApp();
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
+  const searchDialog = useRef(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const [theme, setTheme] = useState(() => localStorage.getItem('fc_theme') || 'light');
   const { store } = useStore();
   const navigate = useNavigate();
   const location = useLocation();
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('fc_theme', theme);
-  }, [theme]);
+    // A single palette is intentional: it keeps shopping, checkout and account pages visually consistent.
+    document.documentElement.setAttribute('data-theme', 'light');
+    localStorage.setItem('fc_theme', 'light');
+  }, []);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 30);
@@ -34,11 +34,15 @@ const Navbar = () => {
     setUserMenuOpen(false);
   }, [location.pathname, location.search]);
 
+  const openSearch = () => {
+    if (!searchDialog.current?.open) searchDialog.current?.showModal();
+  };
+
   const handleSearch = (e) => {
     e.preventDefault();
     if (searchQuery.trim()) {
       navigate(`/shop?search=${encodeURIComponent(searchQuery.trim())}`);
-      setSearchOpen(false);
+      searchDialog.current?.close();
       setSearchQuery('');
     }
   };
@@ -64,7 +68,7 @@ const Navbar = () => {
 
   return (
     <>
-      <nav className={`nav ${scrolled ? 'scrolled' : ''}`}>
+      <nav className={`nav ${scrolled ? 'scrolled' : ''}`} aria-label="Main navigation">
         <div className="nav-inner">
           <Link to="/" className="nav-logo compact-brand-link" aria-label={`${store.name} Home`}>
             <span className="brand-mark-shell">
@@ -89,11 +93,7 @@ const Navbar = () => {
           </div>
 
           <div className="nav-actions">
-            <button className="nav-icon-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label="Toggle theme" title="Toggle theme">
-              {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-            </button>
-
-            <button className="nav-icon-btn" onClick={() => setSearchOpen(true)} aria-label="Search">
+            <button className="nav-icon-btn" onClick={openSearch} aria-label="Search" aria-haspopup="dialog">
               <Search size={18} />
             </button>
 
@@ -132,14 +132,15 @@ const Navbar = () => {
               {cartCount > 0 && <span className="cart-badge">{cartCount}</span>}
             </button>
 
-            <button className="nav-icon-btn mobile-menu-btn" onClick={() => setMobileOpen(!mobileOpen)} aria-label="Menu">
+            <button className="nav-icon-btn mobile-menu-btn" onClick={() => setMobileOpen(!mobileOpen)} aria-label="Menu" aria-expanded={mobileOpen} aria-controls="mobile-navigation">
               {mobileOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
           </div>
         </div>
 
         {mobileOpen && (
-          <div className="mobile-menu">
+          <div className="mobile-menu" id="mobile-navigation">
+            <button type="button" className="nav-link atelier-mobile-search" aria-haspopup="dialog" onClick={openSearch}><Search size={17} aria-hidden="true" /> Search jewellery</button>
             {navLinks.map(link => (
               <Link key={link.to} to={link.to} className="nav-link" style={{ fontSize: '1rem', padding: '0.5rem 0' }}>
                 {link.label}
@@ -151,27 +152,21 @@ const Navbar = () => {
         )}
       </nav>
 
-      {searchOpen && (
-        <div className="overlay" onClick={() => setSearchOpen(false)}>
-          <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: '600px' }}>
-            <div className="label" style={{ textAlign: 'center', marginBottom: '1.5rem' }}>Search Our Collection</div>
-            <form onSubmit={handleSearch} style={{ display: 'flex', gap: '0.75rem' }}>
-              <input
-                className="input"
-                placeholder="Necklace, bangles, earrings..."
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                autoFocus
-                style={{ flex: 1 }}
-              />
-              <button type="submit" className="btn btn-primary"><Search size={16} /></button>
-            </form>
-            <button style={{ display: 'block', margin: '1.5rem auto 0', color: 'var(--text-muted)', fontSize: '0.8rem', background: 'none', border: 'none', cursor: 'pointer' }} onClick={() => setSearchOpen(false)}>
-              Press ESC or click outside to close
-            </button>
+      <dialog ref={searchDialog} className="atelier-search-dialog" aria-labelledby="site-search-title" onClick={event => { if (event.target === event.currentTarget) searchDialog.current?.close(); }}>
+        <div className="atelier-search-dialog-inner">
+          <div className="atelier-search-dialog-head">
+            <h2 id="site-search-title">Find your piece.</h2>
+            <button type="button" aria-label="Close search" onClick={() => searchDialog.current?.close()}><X size={22} aria-hidden="true" /></button>
           </div>
+          <form onSubmit={handleSearch}>
+            <label htmlFor="site-search-input">Search by name or exact product code</label>
+            <div>
+              <input type="search" id="site-search-input" value={searchQuery} onChange={event => setSearchQuery(event.target.value)} placeholder="Necklace, bangles, earrings…" maxLength={120} autoFocus required />
+              <button type="submit" aria-label="Search jewellery"><Search size={19} aria-hidden="true" /></button>
+            </div>
+          </form>
         </div>
-      )}
+      </dialog>
     </>
   );
 };

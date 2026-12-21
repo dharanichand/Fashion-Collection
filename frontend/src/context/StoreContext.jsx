@@ -6,7 +6,7 @@ const DEFAULTS = {
   store: { name: 'Fashion Collections', tagline: 'Rolled Gold Jewellery', phone: '', whatsapp: '', email: '', address: '', instagram: '', facebook: '', returnDays: 7 },
   shipping: { charge: 79, freeAbove: 999 },
   cod: { enabled: true, fee: 0, maxAmount: 10000 },
-  razorpayEnabled: false,
+  razorpayEnabled: true,
   googleClientId: null,
   uploadEnabled: false,
 };

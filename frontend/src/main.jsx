@@ -4,6 +4,7 @@ import { GoogleOAuthProvider } from '@react-oauth/google'
 import App from './App.jsx'
 import { StoreProvider, useStore } from './context/StoreContext.jsx'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
+import './atelier.css'
 import './index.css'
 
 // Google client id comes from the backend config (or VITE_GOOGLE_CLIENT_ID as a fallback)

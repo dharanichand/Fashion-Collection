@@ -7,8 +7,6 @@ const logoImg = '/fashion-logo-transparent.png';
 const Footer = () => {
   const { store } = useStore();
   const wa = waLink(store);
-  const row = { display: 'flex', alignItems: 'center', gap: '0.6rem', color: 'var(--text-muted)', fontSize: '0.85rem' };
-
   return (
     <footer className="footer">
       <div className="container">
@@ -18,10 +16,10 @@ const Footer = () => {
               <img className="footer-logo-img" src={logoImg} alt={store.name} />
             </div>
             <p>Beautiful rolled gold jewellery for weddings, festivals and everyday wear — carefully chosen and packed with love.</p>
-            <div style={{ marginTop: '1.5rem', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-              {store.phone && <a href={`tel:${store.phone.replace(/\s/g, '')}`} style={row}><Phone size={14} color="var(--gold)" /> <span>{store.phone}</span></a>}
-              {store.email && <a href={`mailto:${store.email}`} style={row}><Mail size={14} color="var(--gold)" /> <span>{store.email}</span></a>}
-              {store.address && <div style={row}><MapPin size={14} color="var(--gold)" /> <span>{store.address}</span></div>}
+            <div className="footer-contact">
+              {store.phone && <a href={`tel:${store.phone.replace(/\s/g, '')}`}><Phone size={14} aria-hidden="true" /> <span>{store.phone}</span></a>}
+              {store.email && <a href={`mailto:${store.email}`}><Mail size={14} aria-hidden="true" /> <span>{store.email}</span></a>}
+              {store.address && <p><MapPin size={14} aria-hidden="true" /> <span>{store.address}</span></p>}
             </div>
           </div>
 

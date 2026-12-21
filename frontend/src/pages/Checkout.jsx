@@ -106,18 +106,22 @@ export default function Checkout() {
 
   const methodBtn = (value, Icon, title, sub, disabled) => (
     <button type="button" disabled={disabled} onClick={() => setMethod(value)}
-      className="card" style={{ textAlign: 'left', padding: '1rem 1.1rem', display: 'flex', gap: '0.9rem', alignItems: 'center', opacity: disabled ? 0.45 : 1, borderColor: method === value ? 'var(--gold)' : undefined, borderWidth: method === value ? 2 : 1, borderStyle: 'solid', cursor: disabled ? 'not-allowed' : 'pointer', width: '100%' }}>
-      <Icon size={22} color="var(--gold)" />
-      <span><strong style={{ display: 'block', color: 'var(--off-white)' }}>{title}</strong><small style={{ color: 'var(--text-muted)' }}>{sub}</small></span>
+      className={`checkout-payment-option${method === value ? ' is-selected' : ''}`} aria-pressed={method === value}>
+      <Icon size={22} aria-hidden="true" />
+      <span><strong>{title}</strong><small>{sub}</small></span>
+      {method === value && <ShieldCheck size={18} className="checkout-payment-check" aria-label="Selected" />}
     </button>
   );
 
   return (
-    <main className="section" style={{ paddingTop: '8rem', minHeight: '70vh' }}>
+    <main className="section checkout-page">
       <div className="container checkout-grid">
-        <form className="card" onSubmit={placeOrder} style={{ padding: '2rem' }}>
-          <span className="label"><ShieldCheck size={13} style={{ verticalAlign: '-2px' }} /> Secure Checkout</span>
-          <h1 className="display-sm" style={{ margin: '0.75rem 0 1.5rem' }}>Delivery Details</h1>
+        <form className="card checkout-form" onSubmit={placeOrder}>
+          <div className="checkout-heading">
+            <span className="label"><ShieldCheck size={13} aria-hidden="true" /> Secure checkout</span>
+            <p>Encrypted payments and order confirmation by email.</p>
+          </div>
+          <h1 className="display-sm">Delivery details</h1>
 
           <div className="form-group"><label>Full name</label><input required autoComplete="name" value={address.name} onChange={(e) => update('name', e.target.value)} /></div>
           <div className="form-group"><label>Mobile number</label><input required inputMode="numeric" autoComplete="tel" maxLength={13} value={address.phone} onChange={(e) => update('phone', e.target.value)} placeholder="10-digit mobile number" /></div>
@@ -131,38 +135,39 @@ export default function Checkout() {
           </div>
           <div className="form-group"><label>Note to the shop (optional)</label><input value={notes} maxLength={500} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. bangle size 2.6, preferred colour" /></div>
 
-          <h2 style={{ color: 'var(--off-white)', margin: '1.5rem 0 0.8rem', fontSize: '1.15rem' }}>Payment</h2>
-          <div style={{ display: 'grid', gap: '0.7rem' }}>
+          <fieldset className="checkout-payment">
+            <legend>Payment method</legend>
             {methodBtn('razorpay', CreditCard, 'Pay online', 'UPI, cards, net banking, wallets', !razorpayEnabled)}
-            {methodBtn('cod', Banknote, 'Cash on Delivery', cod.fee ? `₹${cod.fee} extra · pay when it arrives` : 'Pay when it arrives', !cod.enabled)}
-          </div>
-          {!razorpayEnabled && !cod.enabled && <p style={{ color: '#E74C3C', marginTop: '0.8rem' }}>Ordering is temporarily unavailable. Please contact {store.name}.</p>}
-          {codTooHigh && <p style={{ color: '#E74C3C', marginTop: '0.8rem' }}>Cash on Delivery is available only up to {inr(cod.maxAmount)}. Please pay online for this order.</p>}
+            {methodBtn('cod', Banknote, 'Cash on Delivery', cod.fee ? `${inr(cod.fee)} extra · pay when it arrives` : 'Pay when it arrives', !cod.enabled)}
+          </fieldset>
+          {!razorpayEnabled && !cod.enabled && <p className="checkout-alert">Ordering is temporarily unavailable. Please contact {store.name}.</p>}
+          {codTooHigh && <p className="checkout-alert">Cash on Delivery is available only up to {inr(cod.maxAmount)}. Please pay online for this order.</p>}
 
-          <button className="btn btn-primary" disabled={loading || !cart.length || !method || codTooHigh} style={{ width: '100%', marginTop: '1.5rem' }}>
-            {loading ? 'Please wait…' : method === 'cod' ? `Place Order · ${inr(total)}` : `Pay ${inr(total)}`}
+          <button className="btn btn-primary checkout-submit" disabled={loading || !cart.length || !method || codTooHigh}>
+            {loading ? 'Please wait…' : method === 'cod' ? `Place order · ${inr(total)}` : `Pay ${inr(total)}`}
           </button>
-          <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.8rem', textAlign: 'center' }}>
-            By ordering you agree to our <Link to="/terms" style={{ color: 'var(--gold)' }}>Terms</Link> and <Link to="/shipping-returns" style={{ color: 'var(--gold)' }}>Shipping &amp; Returns</Link>.
+          <p className="checkout-legal">
+            By ordering you agree to our <Link to="/terms">Terms</Link> and <Link to="/shipping-returns">Shipping &amp; Returns</Link>.
           </p>
         </form>
 
-        <aside className="card" style={{ padding: '2rem', height: 'fit-content' }}>
+        <aside className="card checkout-summary">
           <span className="label">Your Order</span>
-          <h2 style={{ color: 'var(--off-white)', margin: '1rem 0' }}>Summary</h2>
+          <h2>Summary</h2>
           {!cart.length ? <p>Your cart is empty. <Link to="/shop" style={{ color: 'var(--gold)' }}>Shop now</Link></p> : cart.map((item) => (
-            <div key={item._id} style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', padding: '0.8rem 0', borderBottom: '1px solid var(--border)' }}>
+            <div key={item._id} className="checkout-item">
               <span>{item.name} × {item.quantity}</span>
               <strong>{inr(item.price * item.quantity)}</strong>
             </div>
           ))}
-          <div style={{ marginTop: '1rem', display: 'grid', gap: '0.7rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Subtotal</span><strong>{inr(cartTotal)}</strong></div>
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}><span><Truck size={14} style={{ verticalAlign: '-2px' }} /> Delivery</span><strong>{shippingCharge ? inr(shippingCharge) : 'Free'}</strong></div>
-            {codFee > 0 && <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>COD fee</span><strong>{inr(codFee)}</strong></div>}
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1.15rem', color: 'var(--gold)', borderTop: '1px solid var(--border)', paddingTop: '1rem' }}><span>Total</span><strong>{inr(total)}</strong></div>
-            {shippingCharge > 0 && <small style={{ color: 'var(--text-muted)' }}>Add {inr(shipping.freeAbove - cartTotal)} more for free delivery.</small>}
+          <div className="checkout-totals">
+            <div><span>Subtotal</span><strong>{inr(cartTotal)}</strong></div>
+            <div><span><Truck size={14} aria-hidden="true" /> Delivery</span><strong>{shippingCharge ? inr(shippingCharge) : 'Free'}</strong></div>
+            {codFee > 0 && <div><span>COD fee</span><strong>{inr(codFee)}</strong></div>}
+            <div className="checkout-total"><span>Total</span><strong>{inr(total)}</strong></div>
+            {shippingCharge > 0 && <small>Add {inr(shipping.freeAbove - cartTotal)} more for free delivery.</small>}
           </div>
+          <p className="checkout-reassurance"><ShieldCheck size={16} aria-hidden="true" /> Your cart is reserved while you check out.</p>
         </aside>
       </div>
     </main>

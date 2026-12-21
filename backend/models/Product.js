@@ -38,6 +38,18 @@ const productSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 productSchema.index({ name: 'text', description: 'text', tags: 'text' });
-productSchema.index({ category: 1, isActive: 1, createdAt: -1 });
+// Equality filters lead each index, followed by the ordered cursor keys.
+// MongoDB can read the price indexes in reverse for price-high. Keep both
+// global and category-specific indexes since category is optional.
+productSchema.index({ isActive: 1, createdAt: -1, _id: -1 }, { name: 'catalogue_active_newest' });
+productSchema.index({ isActive: 1, category: 1, createdAt: -1, _id: -1 }, { name: 'catalogue_category_newest' });
+productSchema.index({ isActive: 1, price: 1, _id: 1 }, { name: 'catalogue_active_price' });
+productSchema.index({ isActive: 1, category: 1, price: 1, _id: 1 }, { name: 'catalogue_category_price' });
+productSchema.index({ isActive: 1, 'ratings.average': -1, _id: -1 }, { name: 'catalogue_active_rating' });
+productSchema.index({ isActive: 1, category: 1, 'ratings.average': -1, _id: -1 }, { name: 'catalogue_category_rating' });
+for (const flag of ['featured', 'newArrival', 'bestseller']) {
+  productSchema.index({ isActive: 1, [flag]: 1, createdAt: -1, _id: -1 }, { name: `catalogue_${flag}_newest` });
+}
+productSchema.index({ sku: 1 });
 
 module.exports = mongoose.model('Product', productSchema);

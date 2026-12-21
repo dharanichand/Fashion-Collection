@@ -78,18 +78,18 @@ export default function ProductDetail() {
     <div style={{ paddingTop: '80px' }}>
       <div className="container" style={{ paddingTop: '2rem', paddingBottom: '4rem' }}>
         {/* Breadcrumb */}
-        <nav style={{ display: 'flex', gap: '0.5rem', fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '2.5rem', alignItems: 'center' }}>
+        <nav className="pd-crumbs">
           <Link to="/" style={{ color: 'var(--text-muted)', transition: 'color 0.2s' }} onMouseOver={e => e.currentTarget.style.color='var(--gold)'} onMouseOut={e => e.currentTarget.style.color='var(--text-muted)'}>Home</Link>
           <ChevronRight size={12} />
           <Link to="/shop" style={{ color: 'var(--text-muted)', transition: 'color 0.2s' }} onMouseOver={e => e.currentTarget.style.color='var(--gold)'} onMouseOut={e => e.currentTarget.style.color='var(--text-muted)'}>Shop</Link>
           <ChevronRight size={12} />
-          <span style={{ color: 'var(--off-white)' }}>{product.name}</span>
+          <span style={{ color: 'var(--off-white)' }} className="pd-crumb-current">{product.name}</span>
         </nav>
 
         {/* Product Layout */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4rem', alignItems: 'start' }}>
+        <div className="pd-grid">
           {/* Images */}
-          <div>
+          <div className="pd-gallery">
             <div style={{ position: 'relative', aspectRatio: '3/4', overflow: 'hidden', borderRadius: 'var(--radius-lg)', background: 'var(--black-4)', marginBottom: '1rem' }}>
               <img
                 src={images[activeImg]?.url}
@@ -201,7 +201,7 @@ export default function ProductDetail() {
             )}
 
             {/* Qty + Add to Cart */}
-            <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', marginBottom: '1rem' }}>
+            <div className="pd-buy">
               <div style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--border)', borderRadius: 'var(--radius)', overflow: 'hidden' }}>
                 <button onClick={() => setQty(q => Math.max(1, q - 1))} style={{ padding: '0.7rem 1rem', color: 'var(--off-white)', fontSize: '1.1rem', background: 'transparent', border: 'none', cursor: 'pointer', borderRight: '1px solid var(--border)' }}>−</button>
                 <span style={{ padding: '0 1.25rem', minWidth: '48px', textAlign: 'center', fontSize: '0.95rem' }}>{qty}</span>
@@ -209,7 +209,7 @@ export default function ProductDetail() {
               </div>
               <button
                 className="btn btn-primary"
-                style={{ flex: 1, gap: '0.5rem' }}
+                style={{ flex: 1, gap: '0.5rem', whiteSpace: 'nowrap' }}
                 onClick={handleAddToCart}
                 disabled={product.stock === 0}
               >

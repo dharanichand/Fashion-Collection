@@ -23,7 +23,7 @@ async function priceCart(rawItems, paymentMethod) {
     merged.set(id, Math.min(10, (merged.get(id) || 0) + qty));
   }
 
-  const products = await Product.find({ _id: { $in: [...merged.keys()] }, isActive: true });
+  const products = await Product.find({ _id: { $in: [...merged.keys()] }, isActive: { $ne: false } });
   const byId = new Map(products.map((p) => [p._id.toString(), p]));
 
   let subtotal = 0;

@@ -1,188 +1,170 @@
-import React, { useEffect, useState, useCallback } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useLocation, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, Gem, Search, SlidersHorizontal, X } from 'lucide-react';
 import { productsAPI } from '../api';
 import ProductCard from '../components/ProductCard';
-import { CATEGORIES } from '../config/categories';
-import { useStore } from '../context/StoreContext';
+import { CATEGORIES, categoryLabel } from '../config/categories';
+import { inr } from '../context/StoreContext';
 
-const JEWELRY_FILTERS = [{ value: '', label: 'All Jewellery' }, ...CATEGORIES];
-
+const PAGE_SIZE = 24;
 const SORT_OPTIONS = [
-  { value: 'newest', label: 'Newest First' },
-  { value: 'price-low', label: 'Price: Low to High' },
-  { value: 'price-high', label: 'Price: High to Low' },
-  { value: 'rating', label: 'Top Rated' },
+  { value: 'newest', label: 'Newest first' },
+  { value: 'price-low', label: 'Price: low to high' },
+  { value: 'price-high', label: 'Price: high to low' },
+  { value: 'rating', label: 'Top rated' },
 ];
+const EDITS = [['featured', 'Featured'], ['newArrival', 'New arrivals'], ['bestseller', 'Bestsellers']];
+const filterKeys = ['category', 'search', 'sort', 'featured', 'newArrival', 'bestseller', 'minPrice', 'maxPrice', 'inStock'];
 
 export default function Shop() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [pagination, setPagination] = useState({});
-  const [error, setError] = useState('');
-  const { store } = useStore();
+  const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const cursor = params.get('cursor') || '';
+  const queryKey = params.toString();
+  const category = params.get('category') || '';
+  const search = params.get('search') || '';
+  const sort = params.get('sort') || 'newest';
+  const minPrice = params.get('minPrice') || '';
+  const maxPrice = params.get('maxPrice') || '';
+  const categoryName = category && categoryLabel(category);
+  const inStock = params.get('inStock') === 'true';
+  const selectedEdits = EDITS.filter(([key]) => params.get(key) === 'true');
+  const filtersCount = Number(Boolean(minPrice)) + Number(Boolean(maxPrice)) + Number(inStock);
+  const allFilters = Boolean(category || search || selectedEdits.length || filtersCount);
+  const history = Array.isArray(location.state?.catalogueHistory) ? location.state.catalogueHistory : [];
+  const [draft, setDraft] = useState(search);
+  const [priceError, setPriceError] = useState('');
+  const [retry, setRetry] = useState(0);
+  const [state, setState] = useState({ status: 'loading', products: [], pagination: {}, requestKey: '' });
+  const resultsRef = useRef(null);
+  const focusResults = useRef(false);
+  const status = state.requestKey === queryKey ? state.status : 'loading';
+  const products = status === 'ready' ? state.products : [];
+  const nextCursor = status === 'ready' && state.pagination.hasMore ? state.pagination.nextCursor : null;
 
-  const category = searchParams.get('category') || '';
-  const search = searchParams.get('search') || '';
-  const sort = searchParams.get('sort') || 'newest';
-  const featured = searchParams.get('featured') || '';
-  const newArrival = searchParams.get('newArrival') || '';
-  const bestseller = searchParams.get('bestseller') || '';
-  const page = parseInt(searchParams.get('page') || '1');
-
-  const fetchProducts = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const params = { category, search, sort, page, limit: 12 };
-      if (featured) params.featured = true;
-      if (newArrival) params.newArrival = true;
-      if (bestseller) params.bestseller = true;
-      const res = await productsAPI.getAll(params);
-      setProducts(res.data.products || []);
-      setPagination(res.data.pagination || {});
-    } catch (err) {
-      console.error(err);
-      setError('Could not load products. Please check your connection and try again.');
-    } finally {
-      setLoading(false);
-    }
-  }, [category, search, sort, featured, newArrival, bestseller, page]);
+  useEffect(() => { setDraft(search); }, [search]);
+  useEffect(() => {
+    const request = new AbortController();
+    const url = new URLSearchParams(queryKey);
+    const args = Object.fromEntries(filterKeys.filter(key => url.has(key)).map(key => [key, url.get(key)]));
+    const currentCursor = url.get('cursor');
+    setState({ status: 'loading', products: [], pagination: {}, requestKey: queryKey });
+    productsAPI.getAll({ ...args, pagination: 'cursor', limit: PAGE_SIZE, ...(currentCursor ? { cursor: currentCursor } : {}) }, { signal: request.signal })
+      .then(({ data }) => {
+        if (!request.signal.aborted) setState({ status: 'ready', products: data.products || [], pagination: data.pagination || {}, requestKey: queryKey });
+      })
+      .catch(err => {
+        if (!request.signal.aborted) setState({ status: 'error', invalidCursor: Boolean(currentCursor && err.response?.status === 400), products: [], pagination: {}, requestKey: queryKey });
+      });
+    return () => request.abort();
+  }, [queryKey, retry]);
 
   useEffect(() => {
-    fetchProducts();
-  }, [fetchProducts]);
+    if ((status === 'ready' || status === 'error') && focusResults.current) {
+      focusResults.current = false;
+      resultsRef.current?.focus({ preventScroll: true });
+      resultsRef.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
+  }, [status]);
 
-  const updateParam = (key, value) => {
-    const params = new URLSearchParams(searchParams);
-    if (value) params.set(key, value);
-    else params.delete(key);
-    if (key !== 'page') params.delete('page');
-    setSearchParams(params);
-    if (key === 'page') window.scrollTo({ top: 0, behavior: 'smooth' });
+  const update = (changes) => {
+    const next = new URLSearchParams(params);
+    for (const [key, value] of Object.entries(changes)) value ? next.set(key, value) : next.delete(key);
+    next.delete('cursor');
+    next.delete('page');
+    if (next.toString() !== params.toString()) setParams(next);
   };
 
-  const clearFilters = () => setSearchParams({});
+  const turnPage = (token, nextHistory) => {
+    const next = new URLSearchParams(params);
+    token ? next.set('cursor', token) : next.delete('cursor');
+    next.delete('page');
+    focusResults.current = true;
+    setParams(next, { state: { catalogueHistory: nextHistory } });
+  };
 
-  const hasFilters = category || search || featured || newArrival || bestseller;
+  const clearFilters = () => {
+    setDraft('');
+    setPriceError('');
+    setParams({});
+  };
 
-  const pageTitle = category
-    ? CATEGORIES.find(c => c.value === category)?.label || 'Shop'
-    : featured ? 'Featured Products'
-    : newArrival ? 'New Arrivals'
-    : bestseller ? 'Bestsellers'
-    : search ? `Search: "${search}"`
-    : 'All Products';
+  function submitPrices(event) {
+    event.preventDefault();
+    const values = new FormData(event.currentTarget);
+    const low = String(values.get('minPrice') || '').trim();
+    const high = String(values.get('maxPrice') || '').trim();
+    if (low && high && Number(low) > Number(high)) {
+      setPriceError('Minimum price must be lower than or equal to maximum price.');
+      return;
+    }
+    setPriceError('');
+    update({ minPrice: low, maxPrice: high, inStock: values.has('inStock') ? 'true' : '' });
+  }
 
   return (
-    <div style={{ paddingTop: '80px', minHeight: '100vh' }}>
-      {/* Page Header */}
-      <div style={{ background: 'var(--black-2)', borderBottom: '1px solid var(--border)', padding: '3rem 0' }}>
-        <div className="container">
-          <span className="label" style={{ display: 'block', marginBottom: '0.5rem' }}>{store.name}</span>
-          <h1 className="display-md">{pageTitle}</h1>
-          {pagination.total > 0 && (
-            <p style={{ color: 'var(--text-muted)', marginTop: '0.5rem', fontSize: '0.875rem' }}>
-              {pagination.total} products
-            </p>
-          )}
+    <main className="atelier atelier-shop" id="main-content" tabIndex={-1}>
+      <header className="atelier-shop-hero">
+        <div className="atelier-container atelier-shop-hero-grid">
+          <div><span className="atelier-kicker">The jewellery edit</span><h1>{categoryName || 'The collection.'}</h1><p>Find something to wear now and keep for years.</p></div>
         </div>
-      </div>
+      </header>
 
-      <div className="container" style={{ paddingTop: '2rem', paddingBottom: '4rem' }}>
-        {/* Filter Bar */}
-        <div className="filter-bar">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginRight: 'auto', flexWrap: 'wrap', flex: 1 }}>
-            {JEWELRY_FILTERS.map(cat => (
-              <button
-                key={cat.value}
-                className={`filter-chip ${category === cat.value && !featured && !newArrival && !bestseller ? 'active' : ''}`}
-                onClick={() => { clearFilters(); if (cat.value) updateParam('category', cat.value); }}
-              >
-                {cat.label}
-              </button>
-            ))}
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-            {hasFilters && (
-              <button
-                onClick={clearFilters}
-                style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', color: 'var(--text-muted)', fontSize: '0.8rem', cursor: 'pointer', background: 'none', border: 'none' }}
-              >
-                <X size={14} /> Clear
-              </button>
-            )}
-            <select
-              className="input"
-              style={{ width: 'auto', padding: '0.45rem 1rem', fontSize: '0.82rem' }}
-              value={sort}
-              onChange={e => updateParam('sort', e.target.value)}
-            >
-              {SORT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
-          </div>
+      <div className="atelier-container atelier-browse">
+        <div className="atelier-browse-tools">
+          <form className="atelier-search" role="search" onSubmit={event => { event.preventDefault(); update({ search: draft.trim() }); }}>
+            <label htmlFor="atelier-search" className="atelier-sr">Search jewellery</label>
+            <Search size={19} aria-hidden="true" />
+            <input type="search" id="atelier-search" aria-describedby="atelier-search-help" placeholder="Search by name or exact SKU" maxLength={120} value={draft} onChange={event => setDraft(event.target.value)} />
+            <button type="submit">Search</button>
+          </form>
+          <label className="atelier-sort"><span>Sort</span><select value={sort} onChange={event => update({ sort: event.target.value === 'newest' ? '' : event.target.value })}>{SORT_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
         </div>
 
-        {/* Special filters */}
-        <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '2rem' }}>
-          {[['featured', 'Featured'], ['newArrival', 'New Arrivals'], ['bestseller', 'Bestsellers']].map(([param, label]) => (
-            <button
-              key={param}
-              className={`filter-chip ${searchParams.get(param) ? 'active' : ''}`}
-              onClick={() => {
-                const params = new URLSearchParams(searchParams);
-                if (params.get(param)) params.delete(param);
-                else params.set(param, 'true');
-                setSearchParams(params);
-              }}
-            >
-              {label}
-            </button>
+        <p id="atelier-search-help" className="atelier-search-help">Try a full word or exact product code.</p>
+
+        <div className="atelier-categories" aria-label="Jewellery categories" role="group">
+          {[{ value: '', label: 'All jewellery' }, ...CATEGORIES].map(option => (
+            <button type="button" key={option.value} className="atelier-chip" aria-pressed={category === option.value} onClick={() => update({ category: option.value })}>{option.label}</button>
           ))}
         </div>
 
-        {/* Products Grid */}
-        {loading ? (
-          <div className="loading-screen"><div className="spinner" /></div>
-        ) : products.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '6rem 0' }}>
-            <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.5rem', marginBottom: '0.5rem' }}>{error ? 'Something went wrong' : 'No products found'}</h3>
-            <p style={{ color: 'var(--text-muted)', marginBottom: '2rem' }}>{error || (hasFilters ? 'Nothing matches these filters yet.' : 'New designs are coming soon. Please check back shortly.')}</p>
-            <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', flexWrap: 'wrap' }}>
-              {error && <button className="btn btn-primary" onClick={() => fetchProducts()}>Try again</button>}
-              {hasFilters && <button className="btn btn-outline" onClick={clearFilters}>Clear Filters</button>}
-            </div>
+        <div className="atelier-filter-group">
+          <details className="atelier-filter">
+            <summary><SlidersHorizontal size={16} aria-hidden="true" /> Filters{filtersCount > 0 && <span className="atelier-filter-count">{filtersCount}</span>}</summary>
+            <form onSubmit={submitPrices} key={`${minPrice}/${maxPrice}/${inStock}`} className="atelier-filter-form">
+              <label>Minimum price (₹)<input type="number" name="minPrice" min="0" step="1" inputMode="numeric" defaultValue={minPrice} /></label>
+              <label>Maximum price (₹)<input type="number" name="maxPrice" min="0" step="1" inputMode="numeric" defaultValue={maxPrice} /></label>
+              <label className="atelier-checkbox"><input type="checkbox" name="inStock" defaultChecked={inStock} /> In stock only</label>
+              <button className="atelier-button primary" type="submit">Apply filters</button>
+              {priceError && <p className="atelier-price-error" role="alert">{priceError}</p>}
+            </form>
+          </details>
+          <div className="atelier-edits" aria-label="Collection edits" role="group">
+            {EDITS.map(([key, name]) => <button key={key} type="button" className="atelier-chip" aria-pressed={params.get(key) === 'true'} onClick={() => update({ [key]: params.get(key) === 'true' ? '' : 'true' })}>{name}</button>)}
           </div>
-        ) : (
-          <div className="grid-4">
-            {products.map(p => <ProductCard key={p._id} product={p} />)}
-          </div>
-        )}
+          {allFilters && <button className="atelier-reset" type="button" onClick={clearFilters}><X size={15} aria-hidden="true" /> Clear all</button>}
+        </div>
+        {(search || filtersCount > 0) && <p className="atelier-filter-description">{[search && `Search: “${search}”`, minPrice && `From ${inr(minPrice)}`, maxPrice && `Up to ${inr(maxPrice)}`, inStock && 'In stock only'].filter(Boolean).join(' · ')}</p>}
 
-        {/* Pagination */}
-        {pagination.pages > 1 && (
-          <div style={{ display: 'flex', justifyContent: 'center', gap: '0.5rem', marginTop: '3rem' }}>
-            {Array.from({ length: pagination.pages }, (_, i) => i + 1).map(p => (
-              <button
-                key={p}
-                onClick={() => updateParam('page', p)}
-                style={{
-                  width: '40px', height: '40px', border: '1px solid',
-                  borderColor: p === page ? 'var(--gold)' : 'var(--border)',
-                  background: p === page ? 'var(--gold)' : 'transparent',
-                  color: p === page ? 'var(--black)' : 'var(--text-light)',
-                  borderRadius: 'var(--radius)', cursor: 'pointer', fontSize: '0.85rem',
-                  transition: 'all 0.2s'
-                }}
-              >
-                {p}
-              </button>
-            ))}
+        <section className="atelier-results" aria-labelledby="atelier-results-title" aria-busy={status === 'loading'}>
+          <div className="atelier-result-header">
+            <h2 id="atelier-results-title" ref={resultsRef} tabIndex={-1}>Explore jewellery</h2>
+            <p role="status" aria-live="polite">{status === 'loading' ? 'Loading jewellery…' : status === 'error' ? 'Catalogue unavailable' : products.length ? `Showing ${products.length} ${products.length === 1 ? 'piece' : 'pieces'}` : 'No pieces found'}</p>
           </div>
-        )}
+
+          {status === 'loading' && <div className="atelier-products" aria-hidden="true">{Array.from({ length: 8 }, (_, index) => <div className="atelier-skeleton" key={index} />)}</div>}
+          {status === 'error' && <div className="atelier-state"><Gem aria-hidden="true" /><h3>{state.invalidCursor ? 'This page has changed.' : 'We couldn’t load the catalogue.'}</h3><p>{state.invalidCursor ? 'Start again from the first page with your filters still applied.' : 'Check your connection and try again.'}</p><button className="atelier-button primary" type="button" onClick={() => state.invalidCursor ? turnPage('', []) : setRetry(value => value + 1)}>{state.invalidCursor ? 'Back to first page' : 'Try again'}</button></div>}
+          {status === 'ready' && (products.length ? <div className="atelier-products">{products.map(product => <ProductCard key={product._id} product={product} />)}</div> : <div className="atelier-state"><Gem aria-hidden="true" /><h3>No pieces match this view.</h3><p>{allFilters ? 'Try a different search or remove your filters.' : 'Explore the different categories for more ideas.'}</p>{allFilters && <button className="atelier-button primary" type="button" onClick={clearFilters}>Clear filters</button>}</div>)}
+
+          {status === 'ready' && (cursor || nextCursor) && (
+            <nav className="atelier-pager" aria-label="Catalogue pages">
+              {cursor && <button type="button" className="atelier-button subtle" onClick={() => turnPage(history.at(-1) || '', history.slice(0, -1))}><ArrowLeft size={17} aria-hidden="true" /> {history.length ? 'Previous page' : 'Back to first page'}</button>}
+              {nextCursor && <button type="button" className="atelier-button primary" onClick={() => turnPage(nextCursor, [...history, cursor])}>Next page <ArrowRight size={17} aria-hidden="true" /></button>}
+            </nav>
+          )}
+        </section>
       </div>
-    </div>
+    </main>
   );
 }

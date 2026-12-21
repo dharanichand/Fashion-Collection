@@ -1,86 +1,53 @@
 import React from 'react';
-import { Heart, Eye, ShoppingBag, Star } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Heart, Star } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
+import { inr } from '../context/StoreContext';
 
-const Stars = ({ rating, count }) => {
-  return (
-    <div className="stars">
-      {[1, 2, 3, 4, 5].map(i => (
-        <Star
-          key={i}
-          size={11}
-          fill={i <= Math.round(rating) ? 'var(--gold)' : 'none'}
-          color={i <= Math.round(rating) ? 'var(--gold)' : 'var(--charcoal)'}
-        />
-      ))}
-      {count && <span className="rating-count">({count})</span>}
-    </div>
-  );
-};
+const fallback = '/atelier-art.svg';
+
+const Stars = ({ rating, count }) => (
+  <div className="stars" role="img" aria-label={`${Number(rating || 0).toFixed(1)} out of 5${count ? ` from ${count} ${count === 1 ? 'review' : 'reviews'}` : ''}`}>
+    {[1, 2, 3, 4, 5].map(i => (
+      <Star key={i} size={12} aria-hidden="true" fill={i <= Math.round(rating) ? 'currentColor' : 'none'} />
+    ))}
+    {Boolean(count) && <span className="rating-count" aria-hidden="true">({count})</span>}
+  </div>
+);
 
 const ProductCard = ({ product }) => {
   const { addToCart, toggleWishlist, isWishlisted } = useApp();
-  const navigate = useNavigate();
   const wished = isWishlisted(product._id);
-
-  const discount = product.originalPrice
-    ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
-    : 0;
+  const soldOut = product.stock <= 0;
+  const discounted = Number(product.originalPrice) > Number(product.price);
+  const discount = discounted ? Math.round((1 - product.price / product.originalPrice) * 100) : 0;
+  const details = `/product/${product._id}`;
+  const badge = soldOut ? 'Sold out' : product.newArrival ? 'New arrival' : discount >= 20 ? `${discount}% off` : product.bestseller ? 'Bestseller' : null;
 
   return (
-    <div className="product-card card" onClick={() => navigate(`/product/${product._id}`)}>
-      <div className="img-wrap">
-        <img
-          src={product.images?.[0]?.url || 'https://images.unsplash.com/photo-1601121141461-9d6647bef0a1?w=400'}
-          alt={product.name}
-          loading="lazy"
-        />
-        {product.stock === 0 && <span className="badge" style={{ background: '#444', color: '#fff' }}>Sold out</span>}
-        {product.stock > 0 && product.newArrival && <span className="badge badge-new">New</span>}
-        {discount >= 20 && !product.newArrival && <span className="badge badge-sale">-{discount}%</span>}
-        {product.bestseller && !product.newArrival && !discount && <span className="badge badge-hot">Bestseller</span>}
-
-        <div className="card-actions">
-          <button
-            className="card-action-btn"
-            onClick={e => { e.stopPropagation(); if (product.stock === 0) return navigate(`/product/${product._id}`); addToCart(product); }}
-            title="Add to cart"
-          >
-            <ShoppingBag size={14} />
-          </button>
-          <button
-            className="card-action-btn"
-            onClick={e => { e.stopPropagation(); navigate(`/product/${product._id}`); }}
-            title="Quick view"
-          >
-            <Eye size={14} />
-          </button>
-          <button
-            className={`card-action-btn wishlist-heart ${wished ? 'active' : ''}`}
-            onClick={e => { e.stopPropagation(); toggleWishlist(product); }}
-            title={wished ? 'Remove from wishlist' : 'Add to wishlist'}
-            aria-label={wished ? 'Remove from wishlist' : 'Add to wishlist'}
-          >
-            <Heart size={15} fill={wished ? 'currentColor' : 'none'} />
-          </button>
+    <article className="product-card card atelier-card">
+      <div className="img-wrap atelier-card-image">
+        <Link to={details} tabIndex={-1} aria-hidden="true">
+          <img src={product.images?.[0]?.url || fallback} alt="" width="500" height="560" loading="lazy" decoding="async" onError={event => { if (!event.currentTarget.src.endsWith(fallback)) event.currentTarget.src = fallback; }} />
+        </Link>
+        {badge && <span className={`atelier-card-badge${soldOut ? ' sold-out' : ''}`}>{badge}</span>}
+        <button type="button" className="atelier-card-wishlist" onClick={() => toggleWishlist(product)} aria-label={`Wishlist: ${product.name}`} aria-pressed={wished} title={wished ? 'Remove from wishlist' : 'Save to wishlist'}>
+          <Heart size={18} fill={wished ? 'currentColor' : 'none'} aria-hidden="true" />
+        </button>
+      </div>
+      <div className="card-body atelier-card-body">
+        {product.ratings?.count > 0 && <Stars rating={product.ratings.average} count={product.ratings.count} />}
+        <Link className="product-name atelier-card-name" to={details}>{product.name}</Link>
+        {product.material && <div className="product-material atelier-card-material">{product.material}</div>}
+        <div className="atelier-card-bottom">
+          <div className="product-price atelier-card-price">
+            <span className="price-current">{inr(product.price)}</span>
+            {discounted && <s className="price-original">{inr(product.originalPrice)}</s>}
+          </div>
+          {!soldOut && <button type="button" className="atelier-card-add" onClick={() => addToCart(product)} aria-label={`Add ${product.name} to cart`}>Add to cart</button>}
         </div>
       </div>
-
-      <div className="card-body">
-        {product.ratings?.count > 0 && (
-          <Stars rating={product.ratings.average} count={product.ratings.count} />
-        )}
-        <div className="product-name">{product.name}</div>
-        {product.material && <div className="product-material">{product.material}</div>}
-        <div className="product-price">
-          <span className="price-current">₹{product.price.toLocaleString('en-IN')}</span>
-          {product.originalPrice && (
-            <span className="price-original">₹{product.originalPrice.toLocaleString('en-IN')}</span>
-          )}
-        </div>
-      </div>
-    </div>
+    </article>
   );
 };
 

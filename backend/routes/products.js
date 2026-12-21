@@ -6,47 +6,68 @@ const { protect } = require('../middleware/auth');
 const asyncHandler = require('../lib/asyncHandler');
 const escapeRegex = require('../lib/escapeRegex');
 const { validate, z } = require('../lib/validate');
+const { LIST_FIELDS, SORTS, cursorPage, getSortName } = require('../lib/catalogue');
 
 const router = express.Router();
 
 router.get('/meta/categories', (req, res) => res.json({ success: true, categories }));
 
 router.get('/', asyncHandler(async (req, res) => {
-  const { category, search, sort, minPrice, maxPrice, featured, newArrival, bestseller } = req.query;
+  if (req.query.pagination === 'cursor') {
+    try {
+      const page = await cursorPage(Product, req.query);
+      res.set('Cache-Control', 'public, max-age=30');
+      return res.json({ success: true, ...page });
+    } catch (error) {
+      if (error.code === 50) {
+        return res.status(503).json({ success: false, message: 'The catalogue query took too long. Try narrower filters.' });
+      }
+      throw error;
+    }
+  }
+  const { category, search, sort, minPrice, maxPrice, featured, newArrival, bestseller, inStock } = req.query;
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
-  const limit = Math.min(60, Math.max(1, parseInt(req.query.limit, 10) || 12));
+  const limit = Math.min(48, Math.max(1, parseInt(req.query.limit, 10) || 24));
 
-  const query = { isActive: true };
+  const query = { isActive: { $ne: false } };
   if (typeof category === 'string' && category) query.category = category;
   if (featured === 'true') query.featured = true;
   if (newArrival === 'true') query.newArrival = true;
   if (bestseller === 'true') query.bestseller = true;
+  if (inStock === 'true') query.stock = { $gt: 0 };
   if (minPrice || maxPrice) {
     query.price = {};
     if (minPrice && !Number.isNaN(Number(minPrice))) query.price.$gte = Number(minPrice);
     if (maxPrice && !Number.isNaN(Number(maxPrice))) query.price.$lte = Number(maxPrice);
   }
-  if (typeof search === 'string' && search.trim()) {
-    const rx = new RegExp(escapeRegex(search.trim().slice(0, 60)), 'i');
-    query.$or = [{ name: rx }, { tags: rx }, { description: rx }, { sku: rx }];
+  // Search: fast indexed text search first; if it finds nothing (partial words like "kund"),
+  // fall back to a prefix/substring match on name, code and tags.
+  const term = typeof search === 'string' ? search.trim().slice(0, 60) : '';
+  let textQuery = null;
+  if (term) {
+    textQuery = { ...query, $text: { $search: term } };
+    const rx = new RegExp(escapeRegex(term), 'i');
+    query.$or = [{ name: rx }, { sku: rx }, { tags: rx }];
   }
 
-  const sortMap = {
-    'price-low': { price: 1 }, 'price-high': { price: -1 },
-    rating: { 'ratings.average': -1 }, newest: { createdAt: -1 },
-  };
-  const sortObj = sortMap[sort] || { createdAt: -1 };
+  const { field, direction } = SORTS[getSortName(sort)];
+  const sortObj = { [field]: direction, _id: direction };
 
-  const [total, products] = await Promise.all([
-    Product.countDocuments(query),
-    Product.find(query).select('-reviews').sort(sortObj).skip((page - 1) * limit).limit(limit).lean(),
+  const run = (q) => Promise.all([
+    Product.countDocuments(q),
+    Product.find(q).select(LIST_FIELDS).sort(sortObj).skip((page - 1) * limit).limit(limit).lean(),
   ]);
+  let [total, products] = textQuery ? await run(textQuery) : await run(query);
+  if (textQuery && total === 0) [total, products] = await run(query);
+  // listing images: first 2 only (card + hover), keeps the response small for big catalogs
+  products = products.map((p) => ({ ...p, images: (p.images || []).slice(0, 2) }));
+  res.set('Cache-Control', 'public, max-age=30');
   res.json({ success: true, products, pagination: { total, page, pages: Math.ceil(total / limit), limit } });
 }));
 
 router.get('/:id', asyncHandler(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ success: false, message: 'Product not found' });
-  const product = await Product.findOne({ _id: req.params.id, isActive: true }).lean();
+  const product = await Product.findOne({ _id: req.params.id, isActive: { $ne: false } }).lean();
   if (!product) return res.status(404).json({ success: false, message: 'Product not found' });
   res.json({ success: true, product });
 }));

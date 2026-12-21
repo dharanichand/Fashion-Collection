@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Heart, MapPin, Package, ShieldCheck, UserRound } from 'lucide-react';
 import { authAPI } from '../api';
 import { useApp } from '../context/AppContext';
 
@@ -8,54 +9,72 @@ export default function Profile() {
   const [form, setForm] = useState({ name: user?.name || '', phone: user?.phone || '', street: user?.address?.street || '', city: user?.address?.city || '', state: user?.address?.state || '', pincode: user?.address?.pincode || '' });
   const [pw, setPw] = useState({ currentPassword: '', newPassword: '' });
   const [saving, setSaving] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
 
-  if (!user) return <main className="section" style={{ paddingTop: '8rem' }}><div className="container"><h1 className="display-sm">Please login</h1><Link to="/auth" state={{ from: '/profile' }} className="btn btn-primary">Login</Link></div></main>;
+  if (!user) return <main className="section profile-page"><div className="container profile-container"><h1 className="display-sm">Please sign in</h1><Link to="/auth" state={{ from: '/profile' }} className="btn btn-primary">Sign in</Link></div></main>;
 
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const set = (key) => (event) => setForm((current) => ({ ...current, [key]: event.target.value }));
 
-  const save = async (e) => {
-    e.preventDefault();
+  const save = async (event) => {
+    event.preventDefault();
     setSaving(true);
     try {
-      const { data } = await authAPI.updateProfile({
-        name: form.name, phone: form.phone,
-        address: { street: form.street, city: form.city, state: form.state, pincode: form.pincode },
-      });
+      const { data } = await authAPI.updateProfile({ name: form.name, phone: form.phone, address: { street: form.street, city: form.city, state: form.state, pincode: form.pincode } });
       login({ token: localStorage.getItem('fc_token'), user: data.user });
-      showToast('Profile saved', 'success');
-    } catch (err) { showToast(err.response?.data?.message || 'Could not save', 'error'); }
-    finally { setSaving(false); }
+      showToast('Account details saved', 'success');
+    } catch (error) {
+      showToast(error.response?.data?.message || 'Could not save your details', 'error');
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const changePw = async (e) => {
-    e.preventDefault();
+  const changePassword = async (event) => {
+    event.preventDefault();
+    setSavingPassword(true);
     try {
       await authAPI.changePassword(pw);
       setPw({ currentPassword: '', newPassword: '' });
       showToast('Password updated', 'success');
-    } catch (err) { showToast(err.response?.data?.message || 'Could not update password', 'error'); }
+    } catch (error) {
+      showToast(error.response?.data?.message || 'Could not update password', 'error');
+    } finally {
+      setSavingPassword(false);
+    }
   };
 
   return (
-    <main className="section" style={{ paddingTop: '8rem', minHeight: '70vh' }}>
-      <div className="container" style={{ maxWidth: 640 }}>
+    <main className="section profile-page">
+      <div className="container profile-container">
         <span className="label">Account</span>
-        <h1 className="display-md" style={{ margin: '1rem 0 2rem' }}>My Profile</h1>
-        <form className="card" onSubmit={save} style={{ padding: '1.5rem', marginBottom: '1.5rem' }}>
+        <h1 className="display-md profile-title">My account</h1>
+
+        <section className="profile-shortcuts" aria-label="Account shortcuts">
+          <Link to="/orders"><Package size={19} aria-hidden="true" /><span><strong>Orders</strong><small>Track and manage purchases</small></span></Link>
+          <Link to="/wishlist"><Heart size={19} aria-hidden="true" /><span><strong>Wishlist</strong><small>Saved pieces for later</small></span></Link>
+        </section>
+
+        <form className="card profile-card" onSubmit={save}>
+          <div className="profile-card-heading"><UserRound size={19} aria-hidden="true" /><div><h2>Personal details</h2><p>Keep your contact details ready for a faster checkout.</p></div></div>
           <div className="form-group"><label>Email</label><input value={user.email} disabled /></div>
-          <div className="form-group"><label>Name</label><input required value={form.name} onChange={set('name')} /></div>
-          <div className="form-group"><label>Mobile</label><input value={form.phone} onChange={set('phone')} inputMode="numeric" /></div>
-          <div className="form-group"><label>Address</label><input value={form.street} onChange={set('street')} /></div>
-          <div className="form-group"><label>City</label><input value={form.city} onChange={set('city')} /></div>
-          <div className="form-group"><label>State</label><input value={form.state} onChange={set('state')} /></div>
-          <div className="form-group"><label>Pincode</label><input value={form.pincode} onChange={set('pincode')} inputMode="numeric" maxLength={6} /></div>
-          <button className="btn btn-primary" disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</button>
+          <div className="form-group"><label>Full name</label><input required autoComplete="name" value={form.name} onChange={set('name')} /></div>
+          <div className="form-group"><label>Mobile number</label><input value={form.phone} onChange={set('phone')} inputMode="numeric" autoComplete="tel" maxLength={10} placeholder="10-digit mobile number" /></div>
+
+          <div className="profile-card-heading profile-address-heading"><MapPin size={19} aria-hidden="true" /><div><h2>Default delivery address</h2><p>This is prefilled at checkout. You can still edit the delivery address for any order.</p></div></div>
+          <div className="form-group"><label>Address</label><input value={form.street} onChange={set('street')} autoComplete="street-address" placeholder="House number, street, area" /></div>
+          <div className="profile-form-row">
+            <div className="form-group"><label>City</label><input value={form.city} onChange={set('city')} autoComplete="address-level2" /></div>
+            <div className="form-group"><label>State</label><input value={form.state} onChange={set('state')} autoComplete="address-level1" /></div>
+          </div>
+          <div className="form-group"><label>Pincode</label><input value={form.pincode} onChange={set('pincode')} inputMode="numeric" maxLength={6} autoComplete="postal-code" /></div>
+          <button className="btn btn-primary" disabled={saving}>{saving ? 'Saving…' : 'Save details'}</button>
         </form>
-        <form className="card" onSubmit={changePw} style={{ padding: '1.5rem' }}>
-          <h2 style={{ color: 'var(--off-white)', fontSize: '1.1rem', marginBottom: '1rem' }}>{user.authProvider === 'google' ? 'Set a password' : 'Change password'}</h2>
-          {user.authProvider !== 'google' && <div className="form-group"><label>Current password</label><input type="password" value={pw.currentPassword} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} autoComplete="current-password" /></div>}
-          <div className="form-group"><label>New password (8+ characters)</label><input type="password" minLength={8} required value={pw.newPassword} onChange={(e) => setPw({ ...pw, newPassword: e.target.value })} autoComplete="new-password" /></div>
-          <button className="btn btn-outline">Update password</button>
+
+        <form className="card profile-card" onSubmit={changePassword}>
+          <div className="profile-card-heading"><ShieldCheck size={19} aria-hidden="true" /><div><h2>{user.authProvider === 'google' ? 'Set a password' : 'Change password'}</h2><p>{user.authProvider === 'google' ? 'Add a password to sign in without Google.' : 'Use a unique password with at least 8 characters.'}</p></div></div>
+          {user.authProvider !== 'google' && <div className="form-group"><label>Current password</label><input type="password" required value={pw.currentPassword} onChange={(event) => setPw({ ...pw, currentPassword: event.target.value })} autoComplete="current-password" /></div>}
+          <div className="form-group"><label>New password</label><input type="password" minLength={8} required value={pw.newPassword} onChange={(event) => setPw({ ...pw, newPassword: event.target.value })} autoComplete="new-password" /></div>
+          <button className="btn btn-outline" disabled={savingPassword}>{savingPassword ? 'Updating…' : 'Update password'}</button>
         </form>
       </div>
     </main>

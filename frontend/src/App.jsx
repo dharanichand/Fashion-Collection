@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AppProvider } from './context/AppContext';
 import Navbar from './components/Navbar';
@@ -8,25 +8,28 @@ import Toast from './components/Toast';
 import WhatsAppButton from './components/WhatsAppButton';
 import Home from './pages/Home';
 import Shop from './pages/Shop';
-import ProductDetail from './pages/ProductDetail';
-import Auth from './pages/Auth';
-import Checkout from './pages/Checkout';
-import OrderSuccess from './pages/OrderSuccess';
-import Orders from './pages/Orders';
-import Profile from './pages/Profile';
-import Wishlist from './pages/Wishlist';
-import About from './pages/About';
-import Contact from './pages/Contact';
-import Care from './pages/Care';
-import ShippingReturns from './pages/ShippingReturns';
-import Terms from './pages/Terms';
-import Privacy from './pages/Privacy';
-import NotFound from './pages/NotFound';
-import AdminLayout from './pages/admin/AdminLayout';
-import Dashboard from './pages/admin/Dashboard';
-import AdminProducts from './pages/admin/AdminProducts';
-import ProductForm from './pages/admin/ProductForm';
-import AdminOrders from './pages/admin/AdminOrders';
+
+const ProductDetail = lazy(() => import('./pages/ProductDetail'));
+const Auth = lazy(() => import('./pages/Auth'));
+const Checkout = lazy(() => import('./pages/Checkout'));
+const OrderSuccess = lazy(() => import('./pages/OrderSuccess'));
+const Orders = lazy(() => import('./pages/Orders'));
+const Profile = lazy(() => import('./pages/Profile'));
+const Wishlist = lazy(() => import('./pages/Wishlist'));
+const About = lazy(() => import('./pages/About'));
+const Contact = lazy(() => import('./pages/Contact'));
+const Care = lazy(() => import('./pages/Care'));
+const ShippingReturns = lazy(() => import('./pages/ShippingReturns'));
+const Terms = lazy(() => import('./pages/Terms'));
+const Privacy = lazy(() => import('./pages/Privacy'));
+const NotFound = lazy(() => import('./pages/NotFound'));
+const AdminLayout = lazy(() => import('./pages/admin/AdminLayout'));
+const Dashboard = lazy(() => import('./pages/admin/Dashboard'));
+const AdminProducts = lazy(() => import('./pages/admin/AdminProducts'));
+const ProductForm = lazy(() => import('./pages/admin/ProductForm'));
+const AdminOrders = lazy(() => import('./pages/admin/AdminOrders'));
+
+const RouteLoading = () => <div className="atelier-route-loading" role="status"><span className="spinner" aria-hidden="true" /> Opening page…</div>;
 
 const ScrollToTop = () => {
   const { pathname } = useLocation();
@@ -40,7 +43,9 @@ const Shell = () => {
   return (
     <>
       <ScrollToTop />
+      {(pathname === '/' || pathname === '/shop') && <a className="atelier-skip" href="#main-content">Skip to main content</a>}
       <Navbar />
+      <Suspense fallback={<RouteLoading />}>
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/shop" element={<Shop />} />
@@ -70,6 +75,7 @@ const Shell = () => {
 
         <Route path="*" element={<NotFound />} />
       </Routes>
+      </Suspense>
       {!isAdmin && <Footer />}
       {!isAdmin && <WhatsAppButton />}
       <CartDrawer />

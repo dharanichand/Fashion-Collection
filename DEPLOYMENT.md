@@ -1,9 +1,9 @@
-# Going live (free tier friendly)
+# Deployment notes
 
 You need accounts on: **GitHub** (code), **MongoDB Atlas** (database), **Render** (hosting). Optional: **Razorpay** (online payments), **Cloudinary** (product photo upload), **Google Cloud** (Google login).
 
 ## 1. Database — MongoDB Atlas
-1. Create a free **M0** cluster → *Database Access*: add a user + password → *Network Access*: allow `0.0.0.0/0`.
+1. Create a free **M0** cluster → *Database Access*: add a database user scoped to this app’s database → *Network Access*: allow only your application host’s outbound addresses and your own IP if you need local access.
 2. *Connect → Drivers* → copy the connection string, put your password in it and add a database name:
    `mongodb+srv://USER:PASS@cluster0.xxxxx.mongodb.net/fashioncollections`
 
@@ -18,7 +18,7 @@ You need accounts on: **GitHub** (code), **MongoDB Atlas** (database), **Render*
    `npm run create-admin -- you@gmail.com "StrongPassword" "Owner Name"`
 5. Open the site → log in → **/admin** → add your real products. (Optional: `npm run seed` first to see demo products, then delete them.)
 
-> Free Render services sleep after ~15 minutes without visitors, so the first visit can take ~30 seconds. A paid instance (~$7/month) removes that.
+> For a portfolio demo, use a separate demo database, sample products and Cash on Delivery. Leave live payment credentials unset and do not expose a shared admin account. Some hosting plans suspend idle services; test the exact public URL before sharing it.
 
 ## 3. Online payments — Razorpay
 1. Sign up at razorpay.com, complete KYC (needed for live money). Start with **Test mode** keys (`rzp_test_…`).

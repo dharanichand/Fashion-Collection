@@ -1,52 +1,92 @@
-# Fashion Collections — Rolled Gold Jewellery Store
+# Fashion Collections
 
-A complete online jewellery shop (MongoDB, Express, React, Node) built for a small business:
+A full-stack jewellery storefront and store-management dashboard built with React, Express, Node.js and MongoDB.
 
-- **Storefront** — categories, search, product pages, cart, wishlist, Google / email login
-- **Checkout** — online payment (Razorpay: UPI, cards, net banking) **and Cash on Delivery**
-- **Owner admin panel** at `/admin` (works on a phone) — add products with photos, manage stock, see and update orders (confirmed → shipped with tracking → delivered), dashboard with sales and low-stock alerts
-- **Secure by default** — prices and delivery charge are always calculated on the server, stock cannot go negative, payments are signature-verified and also confirmed by webhook, rate-limited logins, input validation
-- **WhatsApp everywhere** — floating chat button, "ask about this product", order confirmation on WhatsApp
-- All shop details (name, phone, address, delivery charge, free-delivery limit, COD rules) come from one `.env` file — no code changes needed
+- **Shopper:** browse and filter products, save favourites, add items to the cart, and track orders.
+- **Store owner:** use the admin dashboard to manage products, inventory and order status, and to spot low-stock items.
+- **Backend:** calculates prices and shipping from the product catalogue rather than trusting totals sent by the browser. Cash on Delivery works without a payment provider; online checkout is an optional Razorpay integration.
 
-## Run on your computer
+[Desktop preview](docs/previews/Atelier-Desktop.png) · [Phone preview](docs/previews/Atelier-Mobile.png) · [Catalogue preview](docs/previews/Atelier-Catalogue.png)
 
-Needs Node 18+ and MongoDB (local, or a free [MongoDB Atlas](https://www.mongodb.com/atlas) URL).
+## Run locally
 
-```bash
-git clone <this repo> && cd <repo>
-npm install                       # root helper (concurrently)
-npm run install-all               # backend + frontend packages
-cp backend/.env.example backend/.env    # then edit backend/.env (Windows: copy)
-npm run seed                      # optional: demo products
-npm run create-admin -- you@gmail.com "YourStrongPassword" "Owner Name"
-npm run dev                       # site: http://localhost:3000   API: http://localhost:5000
+Use **Node.js 22.12 or newer**, npm and a running MongoDB instance. Use a disposable local database for the demo, not a store's production database.
+
+```sh
+npm ci
+npm ci --prefix backend
+npm ci --prefix frontend
+cp backend/.env.example backend/.env
 ```
 
-Log in with the admin account, then open **/admin** (or Account menu → Admin Panel).
+Set `MONGODB_URI` in `backend/.env` to a local sandbox database such as `mongodb://127.0.0.1:27017/fashion_collections_demo`. Set `JWT_SECRET` to a fresh random secret. Leave optional provider credentials blank and keep Cash on Delivery enabled. On Windows PowerShell, use `Copy-Item backend/.env.example backend/.env` for the copy step.
 
-## Put it online
-
-See **[DEPLOYMENT.md](DEPLOYMENT.md)** — free hosting on Render + MongoDB Atlas, step by step, including Razorpay live mode and your own domain.
-
-## Scripts
-
-| Command | What it does |
-| --- | --- |
-| `npm run dev` | Backend + frontend with auto-reload |
-| `npm run build` / `npm start` | Production build / start (backend also serves the website) |
-| `npm test` | Backend tests (pricing, security rules, validation) |
-| `npm run seed` / `seed:reset` (in `backend`) | Add demo products / replace all products (asks for confirmation) |
-| `npm run create-admin -- email password name` | Create an admin, or promote an existing account |
-
-## Project layout
-
-```
-backend/   Express API  (routes/, models/, lib/ = order & payment logic, tests/)
-frontend/  React + Vite (pages/, pages/admin/, context/)
-render.yaml  one-click Render deploy      .github/workflows/ci.yml  build + tests on every push
+```sh
+npm run dev
 ```
 
-## Configuration
+Open [localhost:3000](http://localhost:3000). On its first development start, the backend seeds demo products if the catalogue is empty. The API listens on port 5000 by default. Frontend requests to `/api` are proxied to Express by Vite.
 
-Every setting is documented in [`backend/.env.example`](backend/.env.example). Never commit `.env` — it is git-ignored.
+## Two-minute demo
+
+1. Open Shop, filter the jewellery catalogue, and add an in-stock product to the cart.
+2. Register a throwaway account. Check out with Cash on Delivery and fictitious shipping details, then find the order under your account.
+3. To show the owner side, create a **separate** local demo admin using the command below. Open `/admin` to show inventory and order status. Use this command only against the disposable demo database.
+
+```sh
+npm run create-admin -- owner@example.test "<unique-demo-password>" "Demo Owner"
+```
+
+Never share an admin login publicly. For a public demo, share a short recording of the admin workflow instead.
+
+## Checks
+
+```sh
+npm test
+npm run build --prefix frontend
+```
+
+The backend test suite covers API responses, basic access rules and price calculations without a live database. The frontend build checks that Vite can compile the app. Neither replaces a real MongoDB checkout smoke test.
+
+## Before publishing
+
+- Replace the logo files in `frontend/public/` and the illustrative jewellery images with your own approved brand assets.
+- Add real products and photos through `/admin` (or replace the demo catalogue and reseed); remove the demo products before opening the store publicly.
+- Set the store name, contact details, WhatsApp number, MongoDB URI, JWT secret, CORS origin and optional Cloudinary/Razorpay values in your deployment environment. Never commit a `.env` file.
+- Verify one Cash on Delivery order and, if enabled, one Razorpay payment using your production domain before announcing the shop.
+
+## Layout
+
+- `frontend/src/pages/`: storefront, account and admin pages.
+- `backend/routes/` and `backend/models/`: API endpoints and MongoDB models.
+- `backend/lib/orders.js`: server-side cart pricing and shipping rules.
+- `backend/tests/`: backend tests. See [DEPLOYMENT.md](DEPLOYMENT.md) for hosting notes.
+
+Keep local environment files, credentials and installed dependencies out of source control. Example setting names are in [backend/.env.example](backend/.env.example) and [frontend/.env.example](frontend/.env.example).
+
+## Portfolio edition
+
+The storefront uses a custom jade-and-parchment visual system, original generated demonstration photography, locally hosted Cormorant Garamond and Jost, a responsive catalogue, and reduced-motion styles. Secondary screens such as checkout, account, product details and admin are loaded only when needed. Demo photography is illustrative, not a promise about real inventory.
+
+The shop requests at most 24 products at a time. The cursor API uses a stable sort value plus product ID, fetches one extra product to detect the end of a page, and does not count the collection on every request. Indexes support the default newest sort and common category/price/rating views. Numbered pagination remains available to existing clients. Search matches indexed words and exact product codes; arbitrary partial-word matching is not part of the cursor path.
+
+### Verify locally
+
+Build the frontend first. The scripts below use a disposable loopback MongoDB instance, not your configured product database. MongoDB Memory Server downloads a matching MongoDB binary the first time it runs. The verification here used MongoDB 7.0.24.
+
+```sh
+npm run build --prefix frontend
+MONGOMS_VERSION=7.0.24 node scripts/portfolio-demo.cjs
+# In a second terminal:
+node scripts/portfolio-api-smoke.cjs
+```
+
+To rerun the 100,000-record benchmark on your machine:
+
+```sh
+MONGOMS_VERSION=7.0.24 PORTFOLIO_DEMO_ROWS=99992 PORTFOLIO_BENCHMARK=1 node scripts/portfolio-demo.cjs
+```
+
+[Verification notes](VERIFICATION.md) describe the tested paths, benchmark method, and limits. Production capacity depends on the data, infrastructure and workload; benchmark your own environment before making a traffic or latency promise.
+
+On PowerShell, set demo variables with `$env:MONGOMS_VERSION = '7.0.24'`, `$env:PORTFOLIO_DEMO_ROWS = '99992'` and `$env:PORTFOLIO_BENCHMARK = '1'` before running the same Node script. Stop the standard demo before starting the benchmark on its default port.

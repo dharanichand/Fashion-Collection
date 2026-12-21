@@ -61,6 +61,15 @@ app.use((err, req, res, next) => {
 
 const start = async () => {
   await connectDB();
+  // First run on a developer machine: load demo products so the shop is not empty.
+  // (Never in production — add real products from /admin there.)
+  if (!config.isProd) {
+    const Product = require('./models/Product');
+    if ((await Product.countDocuments()) === 0) {
+      await Product.insertMany(require('./data/sampleProducts'));
+      console.log('Loaded demo products (first run). Replace them from /admin.');
+    }
+  }
   app.listen(config.port, () => {
     console.log(`\n✨ ${config.store.name} API on port ${config.port} (${config.isProd ? 'production' : 'development'})`);
     console.log(`   Online payments: ${config.razorpayEnabled ? 'ON' : 'OFF (add Razorpay keys)'} | COD: ${config.cod.enabled ? 'ON' : 'OFF'} | Image upload: ${config.cloudinaryEnabled ? 'ON' : 'OFF'}`);

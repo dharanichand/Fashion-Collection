@@ -35,7 +35,7 @@ export const authAPI = {
 
 // Products
 export const productsAPI = {
-  getAll: (params) => API.get('/products', { params }),
+  getAll: (params, config) => API.get('/products', { ...config, params }),
   getOne: (id) => API.get(`/products/${id}`),
   addReview: (id, data) => API.post(`/products/${id}/reviews`, data),
 };

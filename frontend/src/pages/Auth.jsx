@@ -5,7 +5,7 @@ import { useStore } from '../context/StoreContext';
 import { Eye, EyeOff, Mail, Lock, User, Phone } from 'lucide-react';
 import { authAPI } from '../api';
 import { useApp } from '../context/AppContext';
-const logoImg = '/logo.svg';
+const logoImg = '/fashion-logo-transparent.png';
 
 export default function AuthPage() {
   const [mode, setMode] = useState('login');
@@ -63,7 +63,7 @@ export default function AuthPage() {
         {/* Logo */}
         <div style={{ textAlign: 'center', marginBottom: '3rem' }}>
           <Link to="/" style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: '0.75rem' }}>
-            <img src={logoImg} alt="Fashion Collections" style={{ height: '70px', width: '70px', objectFit: 'contain' }} />
+            <img src={logoImg} alt="Fashion Collections" style={{ height: '84px', width: 'auto', objectFit: 'contain' }} />
             <div>
               <div style={{ fontFamily: 'var(--font-display)', fontSize: '1.5rem', color: 'var(--gold)' }}>Fashion Collections</div>
               <div style={{ fontSize: '0.65rem', letterSpacing: '0.15em', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Jewelry & More</div>
