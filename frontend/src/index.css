@@ -2228,6 +2228,52 @@ footer.footer .footer-contact svg { color: var(--gold) !important; }
 .atelier-card-add:hover { background: transparent; color: var(--at-strong); border-color: var(--at-strong); }
 @media (max-width: 990px) { .atelier-products { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
+/* Mobile-first catalogue and account fixes.  Product metadata must never compete
+   with the purchase action for horizontal space on a narrow card. */
+@media (max-width: 600px) {
+  .container, .atelier-container { width: auto; padding-inline: 1rem; }
+  .atelier-container { margin-inline: 0; }
+  .atelier { padding-top: 62px; }
+  .atelier-shop-hero-grid { padding-block: 1.45rem 1.2rem; }
+  .atelier-shop-hero h1 { font-size: clamp(2.65rem, 13vw, 4rem); }
+  .atelier-browse { padding-block: 1rem 3.5rem; }
+  .atelier-result-header { align-items: flex-start; padding-block: 1.05rem .8rem; }
+  .atelier-result-header p { padding-top: .35rem; text-align: right; }
+  .atelier-products { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
+  .atelier-card-image.img-wrap { aspect-ratio: 1 / 1.12; }
+  .atelier-card-body.card-body { padding: .7rem .7rem .8rem !important; }
+  .atelier-card-name.product-name { display: -webkit-box; min-height: 2.35em; font-size: clamp(1.08rem, 5.2vw, 1.32rem) !important; line-height: 1.05 !important; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .atelier-card-material.product-material { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .66rem; }
+  .atelier-card-bottom { align-items: stretch; flex-direction: column; gap: .62rem; margin-top: .6rem; }
+  .atelier-card-price.product-price { align-items: baseline; justify-content: space-between; min-height: 1.5rem; }
+  .atelier-card-price .price-current { font-size: 1.03rem; line-height: 1; }
+  .atelier-card-price .price-original { font-size: .7rem; white-space: nowrap; }
+  .atelier-card-add { width: 100%; min-width: 0; height: 36px; padding-inline: .35rem; font-size: .64rem; letter-spacing: .055em; }
+  .atelier-card-wishlist { top: .35rem; right: .35rem; width: 34px; height: 34px; }
+  .atelier-card-wishlist svg { width: 16px; height: 16px; }
+  .atelier-card-badge { top: .35rem; left: .35rem; font-size: .57rem; max-width: calc(100% - 44px); }
+  .atelier-filter-form { grid-template-columns: 1fr; }
+  .atelier-filter-form .atelier-button { width: 100%; }
+  .checkout-page, .profile-page { padding-top: 5.4rem; }
+  .checkout-heading { align-items: flex-start; flex-direction: column; gap: .35rem; }
+  .checkout-heading p { text-align: left; }
+  .checkout-form, .checkout-summary, .profile-card { padding: 1rem; }
+  .checkout-payment-option { padding: .85rem; }
+  .checkout-payment-option.is-selected { padding: calc(.85rem - 1px); }
+  .checkout-item { align-items: flex-start; font-size: .9rem; }
+  .checkout-item strong { flex: 0 0 auto; }
+  .footer-grid { gap: 1.65rem; margin-bottom: 2rem; }
+  .footer-brand p { max-width: 32ch; }
+}
+@media (max-width: 360px) {
+  .atelier-products { gap: .5rem; }
+  .atelier-card-body.card-body { padding: .58rem !important; }
+  .atelier-card-name.product-name { font-size: 1rem !important; }
+  .atelier-card-add { font-size: .58rem; }
+  .nav-logo.compact-brand-link { max-width: 174px !important; }
+  .brand-name { max-width: 90px !important; }
+}
+
 .profile-page { padding-top: 8rem; min-height: 70vh; }
 .profile-container { max-width: 760px; }
 .profile-title { margin: .7rem 0 1.5rem; }
