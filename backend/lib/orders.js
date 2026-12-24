@@ -51,7 +51,8 @@ async function priceCart(rawItems, paymentMethod) {
   return { items, subtotal, shippingCharge, codFee, totalAmount };
 }
 
-// Atomically takes stock. Either all items are deducted or none are.
+// Conditionally decrement each item and compensate if a later item conflicts.
+// Cross-document atomicity under process failure requires a database transaction.
 async function deductStock(items) {
   const done = [];
   for (const it of items) {

@@ -1,0 +1,28 @@
+{
+  "event": "portfolio-benchmark",
+  "dataset": 100000,
+  "depthOffset": 90000,
+  "pageSize": 24,
+  "samples": 20,
+  "offset": {
+    "medianMs": 258.8,
+    "p95Ms": 476.2,
+    "keysExamined": 90024,
+    "docsExamined": 90024
+  },
+  "cursor": {
+    "medianMs": 5.7,
+    "p95Ms": 20.5,
+    "keysExamined": 27,
+    "docsExamined": 25
+  },
+  "localHttpCursor": {
+    "medianMs": 20.4,
+    "p95Ms": 53.9
+  },
+  "mongoVersion": "7.0.24",
+  "mongooseVersion": "9.13.6",
+  "driverVersion": "7.9.1",
+  "date": "2026-12-24",
+  "scenario": "Local disposable synthetic catalogue, indexed newest sort, warm repeated single-client page reads; not production load."
+}

@@ -11,7 +11,7 @@ const config = {
   port: num(process.env.PORT, 5000),
   mongoUri: process.env.MONGODB_URI || process.env.MONGO_URI,
   jwtSecret: process.env.JWT_SECRET,
-  clientUrls: (process.env.CLIENT_URL || 'http://localhost:3000,http://localhost:5173')
+  clientUrls: (process.env.CLIENT_URL || process.env.RENDER_EXTERNAL_URL || 'http://localhost:3000,http://localhost:5173')
     .split(',').map((s) => s.trim()).filter(Boolean),
 
   razorpay: {

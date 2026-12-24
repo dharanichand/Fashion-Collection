@@ -71,7 +71,7 @@ html[data-theme="dark"] :is(.atelier, .atelier-card) {
 .atelier-hero-index { display: flex; align-items: center; gap: .65rem; margin-top: clamp(2rem, 5vw, 5rem); color: var(--at-muted); font-size: .69rem; letter-spacing: .16em; text-transform: uppercase; }
 .atelier-hero-index span:nth-child(2) { width: 2.4rem; height: 1px; background: var(--at-gold); }
 .atelier-hero-art { position: relative; align-self: stretch; min-width: 0; margin: 0; background: #263b32; padding: .7rem; border: 1px solid #638674; box-shadow: 0 1.4rem 4rem #162c2326; border-radius: .22rem; overflow: hidden; }
-.atelier-hero-art img { display: block; aspect-ratio: 1 / 1.05; width: 100%; height: auto; object-fit: cover; object-position: 64% 50%; }
+.atelier-hero-art img { display: block; aspect-ratio: 1 / 1.05; width: 100%; height: auto; object-fit: cover; object-position: right center; }
 .atelier-hero-art figcaption { position: absolute; inset: auto .7rem .7rem; padding: .65rem clamp(.65rem, 1.5vw, 1.1rem); display: flex; align-items: center; justify-content: space-between; gap: 1rem; color: #f9e9cb; background: #14231f; font-size: .64rem; letter-spacing: .12em; text-transform: uppercase; }
 .atelier-benefits { background: var(--at-tint); border-block: 1px solid var(--at-line); }
 .atelier-benefit-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); }
@@ -198,7 +198,7 @@ html[data-theme="dark"] :is(.atelier, .atelier-card) {
   .atelier-hero-actions { margin-top: 1rem; }
   .atelier-hero-index { display: none; }
   .atelier-hero-art { padding: .38rem; }
-  .atelier-hero-art img { aspect-ratio: 1.12; object-position: center 50%; }
+  .atelier-hero-art img { aspect-ratio: 1.12; object-position: right center; }
   .atelier-hero-art figcaption { inset: auto .38rem .38rem; }
   .atelier-section-head { align-items: start; flex-direction: column; gap: .4rem; }
   .atelier-benefit-grid > div { padding: .75rem .35rem; align-items: flex-start; gap: .25rem; }

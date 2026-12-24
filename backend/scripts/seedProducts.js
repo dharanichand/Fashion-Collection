@@ -8,6 +8,7 @@ const sample = require('../data/sampleProducts');
 
 (async () => {
   validate();
+  if (config.portfolioDemo) throw new Error("This command is for a private/local store only, not the public portfolio.");
   await mongoose.connect(config.mongoUri);
   const reset = process.argv.includes('--reset');
   const count = await Product.countDocuments();

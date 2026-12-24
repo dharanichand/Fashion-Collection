@@ -7,6 +7,7 @@ const User = require('../models/User');
 
 (async () => {
   validate();
+  if (config.portfolioDemo) throw new Error("This command is for a private/local store only, not the public portfolio.");
   const [, , a1, a2, a3] = process.argv;
   const email = (a1 || process.env.ADMIN_EMAIL || '').trim().toLowerCase();
   const password = a2 || process.env.ADMIN_PASSWORD;

@@ -34,7 +34,7 @@ with sync_playwright() as pw:
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.goto(url, wait_until='domcontentloaded')
-    expect(page.get_by_role('heading', name=re.compile('Gold for the moments',re.I))).to_be_visible()
+    expect(page.get_by_role('heading', name=re.compile('Jewellery for your best days',re.I))).to_be_visible()
     page.evaluate('document.fonts.ready')
     no_overflow(page)
     hero=page.locator('.atelier-hero-art img')
@@ -80,7 +80,7 @@ with sync_playwright() as pw:
     isolate(phone)
     mobile=phone.new_page()
     mobile.goto(url,wait_until='domcontentloaded')
-    expect(mobile.get_by_role('heading',name=re.compile('Gold for the moments',re.I))).to_be_visible()
+    expect(mobile.get_by_role('heading',name=re.compile('Jewellery for your best days',re.I))).to_be_visible()
     mobile.evaluate('document.fonts.ready')
     no_overflow(mobile)
     mobile.screenshot(path=out/'home-mobile.png',animations='disabled')

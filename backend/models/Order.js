@@ -52,14 +52,13 @@ const orderSchema = new mongoose.Schema({
 
 orderSchema.index({ demoExpiresAt: 1 }, { expireAfterSeconds: 0 });
 
-orderSchema.pre('validate', async function (next) {
-  if (this.orderNumber) return next();
+orderSchema.pre('validate', async function () {
+  if (this.orderNumber) return;
   // FC-YYMMDD-XXXX, retried on the (very rare) collision by the unique index
   const d = new Date();
   const ymd = `${String(d.getFullYear()).slice(2)}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
   const rand = Math.floor(1000 + Math.random() * 9000);
   this.orderNumber = `FC-${ymd}-${rand}`;
-  next();
 });
 
 orderSchema.statics.STATUSES = ORDER_STATUSES;

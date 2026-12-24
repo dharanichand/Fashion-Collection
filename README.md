@@ -1,5 +1,7 @@
 # Fashion Collections Atelier
 
+**[Open live portfolio demo](https://fashion-collections-atelier.onrender.com/)** (free hosting may cold-start).
+
 Maintainer: **Dharani Chand Ayinavolu**. Portfolio release with AI-assisted refinement and generated illustrative jewellery imagery.
 
 A full-stack jewellery storefront and store-management dashboard built with React, Express, Node.js and MongoDB.
@@ -8,7 +10,7 @@ A full-stack jewellery storefront and store-management dashboard built with Reac
 - **Store owner:** use the admin dashboard to manage products, inventory and order status, and to spot low-stock items.
 - **Backend:** calculates prices and shipping from the product catalogue rather than trusting totals sent by the browser. Cash on Delivery works without a payment provider; online checkout is an optional Razorpay integration.
 
-[Desktop preview](docs/previews/Atelier-Desktop.png) · [Phone preview](docs/previews/Atelier-Mobile.png) · [Catalogue preview](docs/previews/Atelier-Catalogue.png)
+[Desktop preview](docs/previews/Portfolio-Desktop-Home.png) · [Phone preview](docs/previews/Portfolio-Mobile-Home.png) · [Catalogue preview](docs/previews/Portfolio-Desktop-Catalogue.png) · [Mobile checkout](docs/previews/Portfolio-Mobile-Checkout.png)
 
 ## Run locally
 
@@ -95,7 +97,7 @@ To rerun the 100,000-record benchmark on your machine:
 MONGOMS_VERSION=7.0.24 PORTFOLIO_DEMO_ROWS=99992 PORTFOLIO_BENCHMARK=1 node scripts/portfolio-demo.cjs
 ```
 
-[Verification notes](VERIFICATION.md) describe the tested paths, benchmark method, and limits. Production capacity depends on the data, infrastructure and workload; benchmark your own environment before making a traffic or latency promise.
+[Verification notes](VERIFICATION.md) describe the tested paths, benchmark method, and limits. A 24 December 2026 local benchmark on 100,000 synthetic records confirmed identical deep-page results while examining 27 index keys via the cursor versus 90,024 via offset pagination ([raw result](docs/benchmark-2026-12-24.json)). Production capacity depends on the data, infrastructure and workload; this is not a live-traffic certification.
 
 On PowerShell, set demo variables with `$env:MONGOMS_VERSION = '7.0.24'`, `$env:PORTFOLIO_DEMO_ROWS = '99992'` and `$env:PORTFOLIO_BENCHMARK = '1'` before running the same Node script. Stop the standard demo before starting the benchmark on its default port.
 
@@ -107,3 +109,12 @@ node scripts/public-portfolio-smoke.cjs http://127.0.0.1:5182
 ```
 
 This test first verifies the target is explicitly in portfolio mode and then exercises all categories, fixture photos, pagination, search, guest authentication, validated sample checkout, cross-account data isolation, protected admin access, cancellation and stock stability.
+
+The local production-build responsive suite checks desktop (1440 × 1000), mobile (390 × 844) and narrow mobile (320 × 720) with no horizontal overflow or browser exceptions, including pagination, search, product photos, sample checkout and cancellation.
+
+```sh
+# Python Playwright and Chromium must be installed.
+FASHION_TEST_URL=http://127.0.0.1:5182 python scripts/public-portfolio-browser.py
+```
+
+The public Render deployment was independently tested end-to-end. The local real-store stock path uses conditional decrements and compensates partial failure; it is not claimed as a distributed transaction or production-load guarantee.
