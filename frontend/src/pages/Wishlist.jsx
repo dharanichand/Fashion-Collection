@@ -48,7 +48,7 @@ export default function Wishlist() {
 
                   <button className="wishlist-img-btn" onClick={() => navigate(`/product/${product._id}`)}>
                     <img
-                      src={product.images?.[0]?.url || 'https://images.unsplash.com/photo-1601121141461-9d6647bef0a1?w=500'}
+                      src={product.images?.[0]?.url || '/atelier-art.svg'}
                       alt={product.name}
                       loading="lazy"
                     />

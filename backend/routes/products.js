@@ -9,6 +9,7 @@ const { validate, z } = require('../lib/validate');
 const { LIST_FIELDS, SORTS, cursorPage, getSortName } = require('../lib/catalogue');
 
 const router = express.Router();
+const { config } = require('../config/env');
 
 router.get('/meta/categories', (req, res) => res.json({ success: true, categories }));
 
@@ -67,12 +68,12 @@ router.get('/', asyncHandler(async (req, res) => {
 
 router.get('/:id', asyncHandler(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ success: false, message: 'Product not found' });
-  const product = await Product.findOne({ _id: req.params.id, isActive: { $ne: false } }).lean();
+  const product = await Product.findOne({ _id: req.params.id, isActive: { $ne: false } }).select('-reviews.user').lean();
   if (!product) return res.status(404).json({ success: false, message: 'Product not found' });
   res.json({ success: true, product });
 }));
 
-router.post('/:id/reviews', protect, validate(z.object({
+router.post('/:id/reviews', protect, (req,res,next) => config.portfolioDemo ? res.status(403).json({success:false,message:'Public reviews are disabled in the portfolio demo'}) : next(), validate(z.object({
   rating: z.coerce.number().int().min(1).max(5),
   comment: z.string().trim().max(1000).optional(),
 })), asyncHandler(async (req, res) => {

@@ -3,7 +3,8 @@ import PolicyPage from '../components/PolicyPage';
 import { useStore } from '../context/StoreContext';
 
 export default function Terms() {
-  const { store, shipping } = useStore();
+  const { store, shipping, portfolioDemo } = useStore();
+  if (portfolioDemo) return <PolicyPage title="Portfolio terms"><p>This is a software engineering portfolio demonstration, not a commercial shop. All product descriptions, prices, availability, discounts and shipping details are illustrative. The catalogue imagery is AI-generated. A sample order does not purchase, reserve or receive a product, does not initiate payment, and never results in shipment.</p></PolicyPage>;
   return (
     <PolicyPage title="Terms & Conditions">
       <p>By ordering from {store.name}, you agree to the terms below.</p>

@@ -3,8 +3,9 @@ import PolicyPage from '../components/PolicyPage';
 import { useStore, waLink } from '../context/StoreContext';
 
 export default function ShippingReturns() {
-  const { store, shipping, cod } = useStore();
+  const { store, shipping, cod, portfolioDemo } = useStore();
   const wa = waLink(store);
+  if (portfolioDemo) return <PolicyPage title="Sample shipping & returns"><p>Shipping costs and Cash on Delivery are simulated for the purpose of demonstrating cart calculations and order history. Nothing will be shipped, no money is charged, and no refund or physical return is required. You can cancel a sample order from My sample orders before it expires.</p></PolicyPage>;
   return (
     <PolicyPage title="Shipping & Returns">
       <h3>Delivery</h3>
@@ -19,7 +20,7 @@ export default function ShippingReturns() {
       <p>For hygiene reasons, earrings and items that have been worn, altered or damaged after delivery cannot be returned. Slight colour differences between the photo and the product can happen because of screen lighting.</p>
 
       <h3>Cancellation &amp; refunds</h3>
-      <p>You can cancel an order from <em>My Orders</em> until it is shipped. Online payments are refunded to the original payment method, usually within 5–7 working days.</p>
+      <p>You can cancel an order from <em>My Orders</em> while the order is placed or confirmed. Online payments are refunded to the original payment method, usually within 5–7 working days.</p>
 
       <h3>Rolled gold guarantee</h3>
       <p>Our rolled gold jewellery carries the colour guarantee mentioned on each product page. Please follow the <a href="/care">care tips</a> to keep it shining for longer.</p>

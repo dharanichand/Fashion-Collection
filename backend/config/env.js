@@ -6,6 +6,8 @@ const bool = (v, d) => (v === undefined || v === '' ? d : String(v).toLowerCase(
 
 const config = {
   isProd,
+  portfolioDemo: bool(process.env.PORTFOLIO_DEMO, false),
+  portfolioDb: "fashion_collections_portfolio_2026",
   port: num(process.env.PORT, 5000),
   mongoUri: process.env.MONGODB_URI || process.env.MONGO_URI,
   jwtSecret: process.env.JWT_SECRET,
@@ -47,6 +49,15 @@ const config = {
     returnDays: num(process.env.RETURN_DAYS, 7),
   },
 };
+
+if (config.portfolioDemo) {
+  // A public portfolio is not a real shop. No external payment/upload/login/contact data.
+  config.googleClientId = undefined;
+  config.razorpay = {};
+  config.cloudinary = {};
+  Object.assign(config.store, { phone: "", whatsapp: "", email: "", address: "", instagram: "", facebook: "" });
+  config.cod.enabled = true;
+}
 
 config.razorpayEnabled = Boolean(
   config.razorpay.keyId && config.razorpay.keySecret &&

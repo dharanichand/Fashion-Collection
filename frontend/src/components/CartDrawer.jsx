@@ -26,7 +26,7 @@ const CartDrawer = () => {
               {cartCount} {cartCount === 1 ? 'item' : 'items'}
             </div>
           </div>
-          <button className="nav-icon-btn" onClick={() => setCartOpen(false)}>
+          <button className="nav-icon-btn" aria-label="Close cart" onClick={() => setCartOpen(false)}>
             <X size={20} />
           </button>
         </div>
@@ -48,18 +48,18 @@ const CartDrawer = () => {
               {cart.map(item => (
                 <div key={item._id} className="cart-item">
                   <img
-                    src={item.images?.[0]?.url || 'https://images.unsplash.com/photo-1601121141461-9d6647bef0a1?w=150'}
+                    src={item.images?.[0]?.url || '/atelier-art.svg'}
                     alt={item.name}
                   />
                   <div className="cart-item-info">
                     <div className="cart-item-name">{item.name}</div>
                     <div className="cart-item-price">₹{item.price.toLocaleString('en-IN')}</div>
                     <div className="qty-control">
-                      <button className="qty-btn" onClick={() => updateQty(item._id, item.quantity - 1)}>
+                      <button className="qty-btn" aria-label="Decrease quantity" onClick={() => updateQty(item._id, item.quantity - 1)}>
                         <Minus size={12} />
                       </button>
                       <span className="qty-num">{item.quantity}</span>
-                      <button className="qty-btn" onClick={() => updateQty(item._id, item.quantity + 1)}>
+                      <button className="qty-btn" aria-label="Increase quantity" disabled={item.quantity >= Math.min(item.stock,10)} onClick={() => updateQty(item._id, item.quantity + 1)}>
                         <Plus size={12} />
                       </button>
                       <button

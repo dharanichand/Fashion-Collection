@@ -8,13 +8,14 @@ const router = express.Router();
 router.get('/', (req, res) => {
   res.json({
     success: true,
+    portfolioDemo: config.portfolioDemo,
     store: config.store,
     shipping: config.shipping,
     cod: { enabled: config.cod.enabled, fee: config.cod.fee, maxAmount: config.cod.maxAmount },
     razorpayEnabled: config.razorpayEnabled,
     googleClientId: config.googleClientId || null,
     uploadEnabled: config.cloudinaryEnabled,
-    categories,
+    categories: config.portfolioDemo ? categories.filter(({value}) => require('../data/sampleProducts').some(p => p.category === value)) : categories,
   });
 });
 

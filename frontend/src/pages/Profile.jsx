@@ -2,16 +2,21 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Heart, MapPin, Package, ShieldCheck, UserRound } from 'lucide-react';
 import { authAPI } from '../api';
+import { useStore } from '../context/StoreContext';
 import { useApp } from '../context/AppContext';
 
 export default function Profile() {
   const { user, login, showToast } = useApp();
+  const { portfolioDemo, loaded, configError } = useStore();
   const [form, setForm] = useState({ name: user?.name || '', phone: user?.phone || '', street: user?.address?.street || '', city: user?.address?.city || '', state: user?.address?.state || '', pincode: user?.address?.pincode || '' });
   const [pw, setPw] = useState({ currentPassword: '', newPassword: '' });
   const [saving, setSaving] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
 
   if (!user) return <main className="section profile-page"><div className="container profile-container"><h1 className="display-sm">Please sign in</h1><Link to="/auth" state={{ from: '/profile' }} className="btn btn-primary">Sign in</Link></div></main>;
+
+  if (!loaded || configError) return <main className="section profile-page"><div className="container">Account settings unavailable. Try again later.</div></main>;
+  if (portfolioDemo) return <main className="section profile-page"><div className="container"><section className="card portfolio-panel"><span className="label">Temporary demo account</span><h1 className="display-md">Demo Shopper</h1><p>No personal information has been collected. The temporary account and sample orders expire after two hours.</p><Link className="btn btn-primary" to="/orders">View sample orders</Link><Link className="btn btn-outline" to="/shop">Continue exploring</Link></section></div></main>;
 
   const set = (key) => (event) => setForm((current) => ({ ...current, [key]: event.target.value }));
 

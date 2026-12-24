@@ -10,7 +10,7 @@ const protect = async (req, res, next) => {
 
     const decoded = jwt.verify(token, config.jwtSecret);
     const user = await User.findById(decoded.id).select('-password');
-    if (!user) return res.status(401).json({ success: false, message: 'Account not found' });
+    if (!user || (config.portfolioDemo && (!user.demoExpiresAt || user.demoExpiresAt <= new Date()))) return res.status(401).json({ success: false, message: 'Account not found' });
 
     req.user = user;
     next();

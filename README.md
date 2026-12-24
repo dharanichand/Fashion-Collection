@@ -1,4 +1,6 @@
-# Fashion Collections
+# Fashion Collections Atelier
+
+Maintainer: **Dharani Chand Ayinavolu**. Portfolio release with AI-assisted refinement and generated illustrative jewellery imagery.
 
 A full-stack jewellery storefront and store-management dashboard built with React, Express, Node.js and MongoDB.
 
@@ -27,7 +29,13 @@ npm run dev
 
 Open [localhost:3000](http://localhost:3000). On its first development start, the backend seeds demo products if the catalogue is empty. The API listens on port 5000 by default. Frontend requests to `/api` are proxied to Express by Vite.
 
-## Two-minute demo
+## Two-minute public portfolio demo
+
+Choose any product, try the search and browse filters, add it to the cart and start a temporary demo shopper session. Place a sample COD order, read your own order history and cancel it. The public app never requests personal information or payment details: all demo users and orders are temporary, sample stock is not depleted, and public reviews and admin writes are disabled. The catalogue includes 38 sample SKUs across 12 categories and 15 locally hosted design images, including explicit size variants.
+
+The admin/store-owner, inventory deduction, regular account and optional payment flows remain available in a separate private local setup with `PORTFOLIO_DEMO=false`. Public shared admin passwords are intentionally not provided.
+
+## Two-minute private/local demo
 
 1. Open Shop, filter the jewellery catalogue, and add an in-stock product to the cart.
 2. Register a throwaway account. Check out with Cash on Delivery and fictitious shipping details, then find the order under your account.
@@ -46,9 +54,9 @@ npm test
 npm run build --prefix frontend
 ```
 
-The backend test suite covers API responses, basic access rules and price calculations without a live database. The frontend build checks that Vite can compile the app. Neither replaces a real MongoDB checkout smoke test.
+The backend test suite covers API responses, catalogue pagination and filters, basic access rules and price calculations without a live database. The frontend build checks that Vite can compile the app. Neither replaces a real MongoDB checkout smoke test.
 
-## Before publishing
+## Before accepting real orders (not for the portfolio)
 
 - Replace the logo files in `frontend/public/` and the illustrative jewellery images with your own approved brand assets.
 - Add real products and photos through `/admin` (or replace the demo catalogue and reseed); remove the demo products before opening the store publicly.
@@ -90,3 +98,12 @@ MONGOMS_VERSION=7.0.24 PORTFOLIO_DEMO_ROWS=99992 PORTFOLIO_BENCHMARK=1 node scri
 [Verification notes](VERIFICATION.md) describe the tested paths, benchmark method, and limits. Production capacity depends on the data, infrastructure and workload; benchmark your own environment before making a traffic or latency promise.
 
 On PowerShell, set demo variables with `$env:MONGOMS_VERSION = '7.0.24'`, `$env:PORTFOLIO_DEMO_ROWS = '99992'` and `$env:PORTFOLIO_BENCHMARK = '1'` before running the same Node script. Stop the standard demo before starting the benchmark on its default port.
+
+### Test the public portfolio mode
+Use the production frontend build and a disposable MongoDB instance. Set `PORTFOLIO_DEMO=true`, `NODE_ENV=production`, `MONGODB_URI`, and a random `JWT_SECRET` before running the backend. The demo modes forcibly connect to `fashion_collections_portfolio_2026`, reject any non-fixture product records, and block real checkout, signup, login, user-profile updates and review creation. Use an isolated database user scoped to this database only; never reuse your real-shop database or secrets.
+
+```sh
+node scripts/public-portfolio-smoke.cjs http://127.0.0.1:5182
+```
+
+This test first verifies the target is explicitly in portfolio mode and then exercises all categories, fixture photos, pagination, search, guest authentication, validated sample checkout, cross-account data isolation, protected admin access, cancellation and stock stability.

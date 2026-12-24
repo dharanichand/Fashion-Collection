@@ -19,7 +19,7 @@ export default function ProductDetail() {
   const [reviewForm, setReviewForm] = useState({ rating: 5, comment: '' });
   const [submitting, setSubmitting] = useState(false);
   const { addToCart, cart, user, showToast, toggleWishlist, isWishlisted } = useApp();
-  const { store, shipping } = useStore();
+  const { store, shipping, portfolioDemo } = useStore();
 
   useEffect(() => {
     const load = async () => {
@@ -27,7 +27,8 @@ export default function ProductDetail() {
       try {
         const res = await productsAPI.getOne(id);
         setProduct(res.data.product);
-        const rel = await productsAPI.getAll({ category: res.data.product.category, limit: 4 });
+        setActiveImg(0); setQty(1); setActiveTab('description');
+        const rel = await productsAPI.getAll({ pagination: 'cursor', category: res.data.product.category, limit: 5 });
         setRelated(rel.data.products?.filter(p => p._id !== id) || []);
       } catch (err) {
         console.error(err);
@@ -71,7 +72,7 @@ export default function ProductDetail() {
 
   const images = product.images?.length > 0
     ? product.images
-    : [{ url: 'https://images.unsplash.com/photo-1601121141461-9d6647bef0a1?w=600' }];
+    : [{ url: '/atelier-art.svg' }];
   const wished = isWishlisted(product._id);
 
   return (
@@ -93,8 +94,9 @@ export default function ProductDetail() {
             <div style={{ position: 'relative', aspectRatio: '3/4', overflow: 'hidden', borderRadius: 'var(--radius-lg)', background: 'var(--black-4)', marginBottom: '1rem' }}>
               <img
                 src={images[activeImg]?.url}
-                alt={product.name}
-                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                alt={images[activeImg]?.alt || product.name}
+                onError={e=>{if (!e.currentTarget.src.endsWith('/atelier-art.svg')) e.currentTarget.src='/atelier-art.svg';}}
+                style={{ width: '100%', height: '100%', objectFit: portfolioDemo ? 'contain' : 'cover', background: portfolioDemo ? '#e7d1b4' : undefined }}
               />
               {images.length > 1 && (
                 <>
@@ -133,6 +135,7 @@ export default function ProductDetail() {
             )}
 
             <h1 className="display-md" style={{ marginBottom: '0.5rem' }}>{product.name}</h1>
+            <p style={{color:'var(--text-muted)', fontSize:'0.85rem', marginBottom:'0.8rem'}}>SKU: {product.sku || product._id}{portfolioDemo && ' · Illustrative image and sample product'}</p>
 
             <div className="price-tag" style={{ marginBottom: '1.5rem' }}>
               <span className="price-main">₹{product.price.toLocaleString('en-IN')}</span>
@@ -234,9 +237,9 @@ export default function ProductDetail() {
             {/* Trust */}
             <div style={{ display: 'flex', gap: '1.5rem', flexWrap: 'wrap', padding: '1.25rem 0', borderTop: '1px solid var(--border)', marginTop: '0.5rem' }}>
               {[
-                [Shield, 'Quality checked'],
-                [Truck, `Free delivery above ₹${shipping.freeAbove}`],
-                [RefreshCw, `${store.returnDays}-day returns`]
+                [Shield, portfolioDemo ? 'Illustrative sample' : 'Quality checked'],
+                [Truck, portfolioDemo ? 'Simulated shipping' : `Free delivery above ₹${shipping.freeAbove}`],
+                [RefreshCw, portfolioDemo ? 'Sample order tracking' : `${store.returnDays}-day returns`]
               ].map(([Icon, text]) => (
                 <div key={text} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                   <Icon size={13} color="var(--gold)" /> {text}
@@ -283,7 +286,7 @@ export default function ProductDetail() {
         {activeTab === 'reviews' && (
           <div>
             {product.reviews?.length === 0 && (
-              <p style={{ color: 'var(--text-muted)', marginBottom: '2rem' }}>No reviews yet. Be the first to review!</p>
+              <p style={{ color: 'var(--text-muted)', marginBottom: '2rem' }}>{portfolioDemo ? 'Reviews are not collected in this public portfolio demo.' : 'No reviews yet. Be the first to review!'}</p>
             )}
             {product.reviews?.map((r, i) => (
               <div key={i} style={{ padding: '1.5rem', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', marginBottom: '1rem', background: 'var(--black-3)' }}>
@@ -302,7 +305,7 @@ export default function ProductDetail() {
               </div>
             ))}
 
-            {user && (
+            {user && !portfolioDemo && (
               <form onSubmit={handleReview} style={{ marginTop: '2rem', padding: '2rem', background: 'var(--black-3)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)' }}>
                 <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.2rem', marginBottom: '1.5rem' }}>Write a Review</h3>
                 <div style={{ marginBottom: '1rem' }}>

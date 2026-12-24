@@ -16,6 +16,12 @@ export const AppProvider = ({ children }) => {
   const [toasts, setToasts] = useState([]);
 
   useEffect(() => {
+    const expire = () => setUser(null);
+    window.addEventListener('fc-session-expired', expire);
+    return () => window.removeEventListener('fc-session-expired', expire);
+  }, []);
+
+  useEffect(() => {
     localStorage.setItem('fc_cart', JSON.stringify(cart));
   }, [cart]);
 
@@ -43,12 +49,14 @@ export const AppProvider = ({ children }) => {
   };
 
   const addToCart = (product, quantity = 1) => {
+    if (!product || product.stock <= 0) return showToast('This item is sold out', 'info');
+    if ((cart.find(i => i._id === product._id)?.quantity || 0) >= Math.min(10, product.stock)) return showToast('Your cart is at the available quantity limit', 'info');
     setCart(prev => {
       const existing = prev.find(i => i._id === product._id);
-      if (existing) {
-        return prev.map(i => i._id === product._id ? { ...i, quantity: i.quantity + quantity } : i);
-      }
-      return [...prev, { ...product, quantity }];
+      if (product.stock <= 0) return prev;
+      const limit = Math.min(10, product.stock);
+      if (existing) return prev.map(i => i._id === product._id ? { ...product, quantity: Math.min(limit, i.quantity + quantity) } : i);
+      return [...prev, { ...product, quantity: Math.min(limit, quantity) }];
     });
     showToast(`${product.name} added to cart`, 'success');
     setCartOpen(true);
@@ -58,7 +66,7 @@ export const AppProvider = ({ children }) => {
 
   const updateQty = (id, qty) => {
     if (qty < 1) return removeFromCart(id);
-    setCart(prev => prev.map(i => i._id === id ? { ...i, quantity: qty } : i));
+    setCart(prev => prev.map(i => i._id === id ? { ...i, quantity: Math.max(1, Math.min(qty, 10, i.stock)) } : i));
   };
 
   const clearCart = () => setCart([]);

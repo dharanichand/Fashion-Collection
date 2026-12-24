@@ -1,4 +1,17 @@
-# Deployment notes
+# Public portfolio deployment
+
+The repository's Render blueprint deploys the **public portfolio only**, not a real shop. Use the free Render web-service plan with a dedicated free MongoDB Atlas project/cluster. Select the same region for both when available.
+
+1. Create a new Atlas database user with only `readWrite` on `fashion_collections_portfolio_2026`; restrict it to the portfolio cluster.
+2. In the dedicated Atlas project allow only the exact outbound IP ranges listed for your new Render service (no 0.0.0.0/0). Set the standard connection string as the secret `MONGODB_URI` in Render. The backend forces the dedicated portfolio database name. It refuses to seed an existing catalogue containing non-fixture records.
+3. Deploy the GitHub repo via the Render Blueprint. The generated JWT secret is separate from any other project.
+4. Verify `/api/health` and `/api/config` return ready and portfolioDemo=true. Run `node scripts/public-portfolio-smoke.cjs https://<your-app>.onrender.com`.
+
+The live portfolio uses illustrative images and temporary synthetic sessions / orders only. No personal information is collected, no actual payment occurs, and no shared admin is exposed. Hosting free tiers can suspend idle services and have quota limits. This is an interviewer demo, not a production capacity certification.
+
+---
+
+# Real-store/private deployment notes
 
 You need accounts on: **GitHub** (code), **MongoDB Atlas** (database), **Render** (hosting). Optional: **Razorpay** (online payments), **Cloudinary** (product photo upload), **Google Cloud** (Google login).
 
@@ -8,7 +21,7 @@ You need accounts on: **GitHub** (code), **MongoDB Atlas** (database), **Render*
    `mongodb+srv://USER:PASS@cluster0.xxxxx.mongodb.net/fashioncollections`
 
 ## 2. Host — Render
-1. Render → **New → Blueprint** → choose this GitHub repo (it reads `render.yaml`).
+1. Create a separate private web service (do not use the public portfolio blueprint), set PORTFOLIO_DEMO=false, and connect a separate real-store database.
 2. Fill the environment variables it asks for:
    - `MONGODB_URI` — from step 1
    - `CLIENT_URL` — your site URL, e.g. `https://fashion-collections.onrender.com` (add your own domain later, comma separated)

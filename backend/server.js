@@ -5,7 +5,7 @@ const cors = require('cors');
 const helmet = require('helmet');
 const compression = require('compression');
 const morgan = require('morgan');
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 const { config, validate } = require('./config/env');
 const connectDB = require('./config/db');
 
@@ -33,6 +33,8 @@ const limiter = (windowMin, max, message) => rateLimit({
 app.use('/api', limiter(15, 600, 'Too many requests. Please slow down.'));
 app.use('/api/auth/login', limiter(15, 15, 'Too many login attempts. Try again in 15 minutes.'));
 app.use('/api/auth/register', limiter(60, 15, 'Too many sign-ups from this network. Try again later.'));
+app.use('/api/auth/demo', limiter(60, 20, 'Too many demo sessions from this network. Try again later.'));
+app.use('/api/orders/checkout', limiter(60, 30, 'Too many checkout attempts from this network. Try again later.'));
 
 app.use('/api/config', require('./routes/config'));
 app.use('/api/auth', require('./routes/auth'));
@@ -40,7 +42,10 @@ app.use('/api/products', require('./routes/products'));
 app.use('/api/orders', require('./routes/orders'));
 app.use('/api/admin', require('./routes/admin'));
 
-app.get('/api/health', (req, res) => res.json({ success: true, message: 'API is running', time: new Date() }));
+app.get('/api/health', (req, res) => {
+  const ready = require('mongoose').connection.readyState === 1;
+  res.status(ready ? 200 : 503).json({ success: ready, message: ready ? 'API and database are ready' : 'Database is not ready', time: new Date() });
+});
 app.use('/api', (req, res) => res.status(404).json({ success: false, message: 'Not found' }));
 
 // In production the same server also serves the built React site (one deploy, no CORS problems)
@@ -53,6 +58,7 @@ if (fs.existsSync(path.join(dist, 'index.html'))) {
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
   if (err.status && err.status < 500) return res.status(err.status).json({ success: false, message: err.message });
+  if (err.code === 11000) return res.status(409).json({ success: false, message: 'This record already exists' });
   if (err.name === 'ValidationError') return res.status(400).json({ success: false, message: Object.values(err.errors)[0]?.message || err.message });
   if (err.name === 'MulterError' || /Only JPG/.test(err.message)) return res.status(400).json({ success: false, message: err.message });
   console.error(err);
@@ -63,7 +69,9 @@ const start = async () => {
   await connectDB();
   // First run on a developer machine: load demo products so the shop is not empty.
   // (Never in production — add real products from /admin there.)
-  if (!config.isProd) {
+  if (config.portfolioDemo) {
+    await require('./utils/seedPortfolio')();
+  } else if (!config.isProd) {
     const Product = require('./models/Product');
     if ((await Product.countDocuments()) === 0) {
       await Product.insertMany(require('./data/sampleProducts'));
@@ -76,5 +84,5 @@ const start = async () => {
   });
 };
 
-if (require.main === module) start();
+if (require.main === module) start().catch(error => { console.error('Startup failed:', error.name || 'Error'); process.exit(1); });
 module.exports = app;

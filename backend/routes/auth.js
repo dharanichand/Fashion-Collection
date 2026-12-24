@@ -1,3 +1,4 @@
+const crypto = require('node:crypto');
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const { OAuth2Client } = require('google-auth-library');
@@ -10,16 +11,28 @@ const { validate, z, phone, pincode } = require('../lib/validate');
 const router = express.Router();
 const googleClient = new OAuth2Client(config.googleClientId);
 
-const generateToken = (id) => jwt.sign({ id }, config.jwtSecret, { expiresIn: '30d' });
+const generateToken = (id) => jwt.sign({ id }, config.jwtSecret, { expiresIn: config.portfolioDemo ? '2h' : '30d' });
 const safeUser = (u) => ({
   id: u._id, name: u.name, email: u.email, phone: u.phone,
   role: u.role, avatar: u.avatar, authProvider: u.authProvider, address: u.address,
 });
 
+// Visitors never enter a personal email, phone or password on the public demo.
+// A signed token belongs only to the isolated, temporary synthetic account.
+router.post('/demo', asyncHandler(async (req, res) => {
+  if (!config.portfolioDemo) return res.status(404).json({ success: false, message: 'Demo mode is disabled' });
+  const id = crypto.randomUUID();
+  const demoExpiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000);
+  const user = await User.create({ name: 'Demo Shopper', email: `demo-${id}@example.test`, password: crypto.randomBytes(32).toString('hex'), demoExpiresAt });
+  res.status(201).json({ success: true, token: generateToken(user._id), user: safeUser(user) });
+}));
+const blockDemo = (req, res, next) => config.portfolioDemo
+  ? res.status(403).json({ success: false, message: 'Use a temporary demo session; real personal information is not collected.' }) : next();
+
 const email = z.string().trim().toLowerCase().email('Enter a valid email');
 const password = z.string().min(8, 'Password must be at least 8 characters').max(100);
 
-router.post('/register', validate(z.object({
+router.post('/register', blockDemo, validate(z.object({
   name: z.string().trim().min(2, 'Enter your name').max(80),
   email, password,
   phone: phone.optional().or(z.literal('')),
@@ -32,7 +45,7 @@ router.post('/register', validate(z.object({
   res.status(201).json({ success: true, message: 'Account created', token: generateToken(user._id), user: safeUser(user) });
 }));
 
-router.post('/login', validate(z.object({ email, password: z.string().min(1).max(100) })),
+router.post('/login', blockDemo, validate(z.object({ email, password: z.string().min(1).max(100) })),
   asyncHandler(async (req, res) => {
     const user = await User.findOne({ email: req.body.email }).select('+password');
     if (!user || !(await user.comparePassword(req.body.password))) {
@@ -41,7 +54,7 @@ router.post('/login', validate(z.object({ email, password: z.string().min(1).max
     res.json({ success: true, message: 'Login successful', token: generateToken(user._id), user: safeUser(user) });
   }));
 
-router.post('/google', validate(z.object({ credential: z.string().min(10) })), asyncHandler(async (req, res) => {
+router.post('/google', blockDemo, validate(z.object({ credential: z.string().min(10) })), asyncHandler(async (req, res) => {
   if (!config.googleClientId) {
     return res.status(400).json({ success: false, message: 'Google login is not configured on the server.' });
   }
@@ -72,7 +85,7 @@ router.post('/google', validate(z.object({ credential: z.string().min(10) })), a
 
 router.get('/profile', protect, (req, res) => res.json({ success: true, user: safeUser(req.user) }));
 
-router.put('/profile', protect, validate(z.object({
+router.put('/profile', blockDemo, protect, validate(z.object({
   name: z.string().trim().min(2).max(80).optional(),
   phone: phone.optional().or(z.literal('')),
   address: z.object({
@@ -86,7 +99,7 @@ router.put('/profile', protect, validate(z.object({
   res.json({ success: true, user: safeUser(user) });
 }));
 
-router.put('/password', protect, validate(z.object({
+router.put('/password', blockDemo, protect, validate(z.object({
   currentPassword: z.string().max(100).optional(),
   newPassword: password,
 })), asyncHandler(async (req, res) => {

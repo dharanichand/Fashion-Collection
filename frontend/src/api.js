@@ -18,6 +18,7 @@ API.interceptors.response.use(
     if (err.response?.status === 401 && err.config?.headers?.Authorization) {
       localStorage.removeItem('fc_token');
       localStorage.removeItem('fc_user');
+      window.dispatchEvent(new Event('fc-session-expired'));
     }
     return Promise.reject(err);
   }
@@ -25,6 +26,7 @@ API.interceptors.response.use(
 
 // Auth
 export const authAPI = {
+  demo: () => API.post('/auth/demo', {}),
   register: (data) => API.post('/auth/register', data),
   login: (data) => API.post('/auth/login', data),
   google: (credential) => API.post('/auth/google', { credential }),

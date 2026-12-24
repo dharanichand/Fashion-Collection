@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, Gem, Search, SlidersHorizontal, X } from 'lucide
 import { productsAPI } from '../api';
 import ProductCard from '../components/ProductCard';
 import { CATEGORIES, categoryLabel } from '../config/categories';
-import { inr } from '../context/StoreContext';
+import { inr, useStore } from '../context/StoreContext';
 
 const PAGE_SIZE = 24;
 const SORT_OPTIONS = [
@@ -17,6 +17,7 @@ const EDITS = [['featured', 'Featured'], ['newArrival', 'New arrivals'], ['bests
 const filterKeys = ['category', 'search', 'sort', 'featured', 'newArrival', 'bestseller', 'minPrice', 'maxPrice', 'inStock'];
 
 export default function Shop() {
+  const { categories, portfolioDemo } = useStore();
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const cursor = params.get('cursor') || '';
@@ -124,7 +125,7 @@ export default function Shop() {
         <p id="atelier-search-help" className="atelier-search-help">Try a full word or exact product code.</p>
 
         <div className="atelier-categories" aria-label="Jewellery categories" role="group">
-          {[{ value: '', label: 'All jewellery' }, ...CATEGORIES].map(option => (
+          {[{ value: '', label: 'All jewellery' }, ...(portfolioDemo && categories ? categories : CATEGORIES)].map(option => (
             <button type="button" key={option.value} className="atelier-chip" aria-pressed={category === option.value} onClick={() => update({ category: option.value })}>{option.label}</button>
           ))}
         </div>

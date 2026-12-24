@@ -22,6 +22,7 @@ const orderSchema = new mongoose.Schema({
     pincode: { type: String, required: true },
   },
   customerEmail: String,
+  demoExpiresAt: Date,
 
   paymentMethod: { type: String, enum: ['razorpay', 'cod'], required: true },
   paymentInfo: {
@@ -48,6 +49,8 @@ const orderSchema = new mongoose.Schema({
   cancelledAt: Date,
   cancelReason: String,
 }, { timestamps: true });
+
+orderSchema.index({ demoExpiresAt: 1 }, { expireAfterSeconds: 0 });
 
 orderSchema.pre('validate', async function (next) {
   if (this.orderNumber) return next();

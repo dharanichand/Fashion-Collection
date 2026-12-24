@@ -17,7 +17,7 @@ export default function AuthPage() {
   const { login, showToast } = useApp();
   const navigate = useNavigate();
   const location = useLocation();
-  const { googleClientId } = useStore();
+  const { googleClientId, portfolioDemo, loaded, configError } = useStore();
   const googleConfigured = Boolean(googleClientId || (import.meta.env.VITE_GOOGLE_CLIENT_ID && import.meta.env.VITE_GOOGLE_CLIENT_ID !== 'your_google_client_id_here'));
 
   const update = (k, v) => { setForm(f => ({ ...f, [k]: v })); setError(''); };
@@ -28,6 +28,12 @@ export default function AuthPage() {
     navigate(data.user.role === 'admin' && !location.state?.from ? '/admin' : (location.state?.from || '/'));
   };
 
+  const startDemo = async () => {
+    setLoading(true); setError('');
+    try { const { data } = await authAPI.demo(); login(data); showToast('Demo shopper session started', 'success'); navigate(location.state?.from || '/shop', { replace: true }); }
+    catch(err) { setError(err.response?.data?.message || 'Could not start demo. Please try again.'); }
+    finally { setLoading(false); }
+  };
   const handleGoogleSuccess = async (credentialResponse) => {
     setGoogleLoading(true);
     setError('');
@@ -56,6 +62,22 @@ export default function AuthPage() {
       setLoading(false);
     }
   };
+
+  if (!loaded || configError || portfolioDemo) return (
+    <main className="section" style={{ minHeight:'80vh', paddingTop:'9rem' }}>
+      <div className="container">
+        <section className="card portfolio-panel">
+          <span className="label">Fashion Collections · Portfolio</span>
+          <h1 className="display-sm" style={{margin:'1rem 0'}}>{!loaded ? 'Preparing your session' : configError ? 'Store unavailable' : 'Explore as a guest shopper'}</h1>
+          {portfolioDemo && <p>Try the full browse-to-order experience with a private, temporary demo session. No name, phone, email or password required. Orders are simulated; no payment or shipment occurs. Your session and demo orders expire after two hours.</p>}
+          {error && <p role="alert" style={{color:'#E74C3C'}}>{error}</p>}
+          {portfolioDemo && <button className="btn btn-primary" onClick={startDemo} disabled={loading}>{loading ? 'Starting…' : 'Start demo shopper session'}</button>}
+          {configError && <button className="btn btn-outline" onClick={()=>window.location.reload()}>Try again</button>}
+          <Link className="btn btn-ghost" to="/shop">Continue browsing</Link>
+        </section>
+      </div>
+    </main>
+  );
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--black)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '6rem 1rem 2rem' }}>
@@ -118,16 +140,7 @@ export default function AuthPage() {
                 onError={() => setError('Google login failed')}
                 useOneTap={false}
               />
-            ) : (
-              <button
-                type="button"
-                onClick={() => setError('Google login is not available right now. Please use email and password.')}
-                className="btn"
-                style={{ width: '100%', border: '1px solid var(--border)', color: 'var(--off-white)', background: 'rgba(255,255,255,0.04)', justifyContent: 'center' }}
-              >
-                Continue with Google
-              </button>
-            )}
+            ) : null}
             {googleLoading && <p style={{ marginTop: '0.75rem', color: 'var(--text-muted)', fontSize: '0.82rem', textAlign: 'center' }}>Checking Google account...</p>}
           </div>
 

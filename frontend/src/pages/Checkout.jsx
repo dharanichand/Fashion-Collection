@@ -18,11 +18,13 @@ const STATES = ['Andhra Pradesh', 'Telangana', 'Karnataka', 'Tamil Nadu', 'Keral
 
 export default function Checkout() {
   const { user, cart, cartTotal, clearCart, showToast } = useApp();
-  const { store, shipping, cod, razorpayEnabled, loaded } = useStore();
+  const { store, shipping, cod, razorpayEnabled, loaded, portfolioDemo, configError } = useStore();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [method, setMethod] = useState('');
   const [notes, setNotes] = useState('');
+  const [quote, setQuote] = useState(null);
+  const [quoteError, setQuoteError] = useState('');
   const [address, setAddress] = useState({ name: user?.name || '', phone: user?.phone || '', street: user?.address?.street || '', city: user?.address?.city || '', state: user?.address?.state || 'Andhra Pradesh', pincode: user?.address?.pincode || '' });
 
   // Default to whatever the shop has switched on
@@ -35,9 +37,22 @@ export default function Checkout() {
     if (!user) navigate('/auth', { state: { from: '/checkout' }, replace: true });
   }, [user, navigate]);
 
-  const shippingCharge = cartTotal >= shipping.freeAbove ? 0 : shipping.charge;
-  const codFee = method === 'cod' ? cod.fee : 0;
-  const total = cartTotal + shippingCharge + codFee;
+  const quoteKey = method + ':' + cart.map(i => i._id + ':' + i.quantity).join('|');
+  useEffect(() => {
+    let alive = true;
+    setQuote(null); setQuoteError('');
+    if (user && loaded && method && cart.length) {
+      orderAPI.quote({ items: cart.map(i => ({productId:i._id, quantity:i.quantity})), paymentMethod:method })
+        .then(({data}) => { if(alive) setQuote({...data, key:quoteKey}); })
+        .catch(err => { if(alive) setQuoteError(err.response?.data?.message || 'Could not verify your order total.'); });
+    }
+    return () => { alive=false; };
+  }, [quoteKey, user, loaded]);
+  const freshQuote = quote?.key === quoteKey ? quote : null;
+  const subtotal = freshQuote?.subtotal ?? cartTotal;
+  const shippingCharge = freshQuote?.shippingCharge ?? (cartTotal >= shipping.freeAbove ? 0 : shipping.charge);
+  const codFee = freshQuote?.codFee ?? (method === 'cod' ? cod.fee : 0);
+  const total = freshQuote?.totalAmount ?? (subtotal + shippingCharge + codFee);
   const codTooHigh = method === 'cod' && total > cod.maxAmount;
 
   const update = (key, value) => setAddress((prev) => ({ ...prev, [key]: value }));
@@ -51,16 +66,16 @@ export default function Checkout() {
     e.preventDefault();
     if (!cart.length) return showToast('Your cart is empty', 'info');
     if (!method) return showToast('Please choose a payment method', 'info');
-    if (!/^[6-9]\d{9}$/.test(address.phone.replace(/\D/g, '').slice(-10))) return showToast('Enter a valid 10-digit mobile number', 'error');
-    if (!/^[1-9]\d{5}$/.test(address.pincode)) return showToast('Enter a valid 6-digit pincode', 'error');
+    if (!freshQuote) return showToast('Wait for the server to confirm your totals', 'info');
+    if (!portfolioDemo && !/^[6-9]\d{9}$/.test(address.phone.replace(/\D/g, '').slice(-10))) return showToast('Enter a valid 10-digit mobile number', 'error');
+    if (!portfolioDemo && !/^[1-9]\d{5}$/.test(address.pincode)) return showToast('Enter a valid 6-digit pincode', 'error');
 
     setLoading(true);
     try {
       const payload = {
         items: cart.map((i) => ({ productId: i._id, quantity: i.quantity })),
         paymentMethod: method,
-        shippingAddress: { ...address, phone: address.phone.replace(/\D/g, '').slice(-10) },
-        notes: notes || undefined,
+        ...(!portfolioDemo ? { shippingAddress: { ...address, phone: address.phone.replace(/\D/g, '').slice(-10) }, notes: notes || undefined } : {}),
       };
       const { data } = await orderAPI.checkout(payload);
 
@@ -103,6 +118,7 @@ export default function Checkout() {
   };
 
   if (!user) return null;
+  if (!loaded || configError) return <main className="section" style={{paddingTop:'9rem'}}><div className="container"><h1 className="display-sm">{configError?'Store unavailable':'Preparing checkout…'}</h1>{configError && <button className="btn btn-outline" onClick={()=>window.location.reload()}>Try again</button>}</div></main>;
 
   const methodBtn = (value, Icon, title, sub, disabled) => (
     <button type="button" disabled={disabled} onClick={() => setMethod(value)}
@@ -119,9 +135,10 @@ export default function Checkout() {
         <form className="card checkout-form" onSubmit={placeOrder}>
           <div className="checkout-heading">
             <span className="label"><ShieldCheck size={13} aria-hidden="true" /> Secure checkout</span>
-            <p>Encrypted payments and order confirmation by email.</p>
+            <p>{portfolioDemo ? 'Simulated checkout. No personal information or payment required.' : 'Order details appear in your account after checkout.'}</p>
           </div>
-          <h1 className="display-sm">Delivery details</h1>
+          <h1 className="display-sm">{portfolioDemo ? 'Demo checkout' : 'Delivery details'}</h1>
+          {portfolioDemo ? <div className="portfolio-sample"><strong>Sample delivery address</strong><p>Demo Shopper · Fictional sample address</p><small>Automatically generated by the server; nothing will be shipped.</small></div> : <>
 
           <div className="form-group"><label>Full name</label><input required autoComplete="name" value={address.name} onChange={(e) => update('name', e.target.value)} /></div>
           <div className="form-group"><label>Mobile number</label><input required inputMode="numeric" autoComplete="tel" maxLength={13} value={address.phone} onChange={(e) => update('phone', e.target.value)} placeholder="10-digit mobile number" /></div>
@@ -135,19 +152,21 @@ export default function Checkout() {
           </div>
           <div className="form-group"><label>Note to the shop (optional)</label><input value={notes} maxLength={500} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. bangle size 2.6, preferred colour" /></div>
 
+          </>}
           <fieldset className="checkout-payment">
             <legend>Payment method</legend>
-            {methodBtn('razorpay', CreditCard, 'Pay online', 'UPI, cards, net banking, wallets', !razorpayEnabled)}
-            {methodBtn('cod', Banknote, 'Cash on Delivery', cod.fee ? `${inr(cod.fee)} extra · pay when it arrives` : 'Pay when it arrives', !cod.enabled)}
+            {razorpayEnabled && !portfolioDemo && methodBtn('razorpay', CreditCard, 'Pay online', 'UPI, cards, net banking, wallets', false)}
+            {methodBtn('cod', Banknote, portfolioDemo ? 'Simulated Cash on Delivery' : 'Cash on Delivery', portfolioDemo ? 'No money changes hands' : cod.fee ? `${inr(cod.fee)} extra · pay when it arrives` : 'Pay when it arrives', !cod.enabled)}
           </fieldset>
           {!razorpayEnabled && !cod.enabled && <p className="checkout-alert">Ordering is temporarily unavailable. Please contact {store.name}.</p>}
-          {codTooHigh && <p className="checkout-alert">Cash on Delivery is available only up to {inr(cod.maxAmount)}. Please pay online for this order.</p>}
+          {codTooHigh && <p className="checkout-alert">Cash on Delivery is available only up to {inr(cod.maxAmount)}. {portfolioDemo ? 'Reduce your sample cart total.' : 'Please reduce the cart or select online payment if available.'}</p>}
 
-          <button className="btn btn-primary checkout-submit" disabled={loading || !cart.length || !method || codTooHigh}>
-            {loading ? 'Please wait…' : method === 'cod' ? `Place order · ${inr(total)}` : `Pay ${inr(total)}`}
+          {quoteError && <p role="alert" className="checkout-alert">{quoteError} <button type="button" className="btn btn-ghost" onClick={()=>window.location.reload()}>Retry</button></p>}
+          <button className="btn btn-primary checkout-submit" disabled={loading || !cart.length || !method || codTooHigh || !freshQuote}>
+            {loading ? 'Please wait…' : !freshQuote ? 'Checking cart…' : method === 'cod' ? `${portfolioDemo ? 'Place sample order' : 'Place order'} · ${inr(total)}` : `Pay ${inr(total)}`}
           </button>
           <p className="checkout-legal">
-            By ordering you agree to our <Link to="/terms">Terms</Link> and <Link to="/shipping-returns">Shipping &amp; Returns</Link>.
+            {portfolioDemo ? 'This is a portfolio simulation. See our' : 'By ordering you agree to our'} <Link to="/terms">Terms</Link> and <Link to="/shipping-returns">Shipping &amp; Returns</Link>.
           </p>
         </form>
 
@@ -161,13 +180,13 @@ export default function Checkout() {
             </div>
           ))}
           <div className="checkout-totals">
-            <div><span>Subtotal</span><strong>{inr(cartTotal)}</strong></div>
+            <div><span>Subtotal</span><strong>{inr(subtotal)}</strong></div>
             <div><span><Truck size={14} aria-hidden="true" /> Delivery</span><strong>{shippingCharge ? inr(shippingCharge) : 'Free'}</strong></div>
             {codFee > 0 && <div><span>COD fee</span><strong>{inr(codFee)}</strong></div>}
             <div className="checkout-total"><span>Total</span><strong>{inr(total)}</strong></div>
-            {shippingCharge > 0 && <small>Add {inr(shipping.freeAbove - cartTotal)} more for free delivery.</small>}
+            {shippingCharge > 0 && <small>Add {inr(shipping.freeAbove - subtotal)} more for free delivery.</small>}
           </div>
-          <p className="checkout-reassurance"><ShieldCheck size={16} aria-hidden="true" /> Your cart is reserved while you check out.</p>
+          <p className="checkout-reassurance"><ShieldCheck size={16} aria-hidden="true" /> {portfolioDemo?'Sample inventory is shared for browsing and is not depleted by demo orders.':'Availability and pricing are checked again by the server when you place your order.'}</p>
         </aside>
       </div>
     </main>

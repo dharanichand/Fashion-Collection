@@ -6,13 +6,13 @@ import ProductCard from '../components/ProductCard';
 import { useStore, inr } from '../context/StoreContext';
 
 const collections = [
-  { name: 'Bridal & Ceremony', description: 'Ornate sets for the rituals that matter.', number: '01', tone: 'jade', link: '/shop?category=bridal-sets', img: '/hero-jewellery-campaign.png' },
-  { name: 'Bangles & Kadas', description: 'Pieces to layer, stack and make your own.', number: '02', tone: 'wine', link: '/shop?category=bangles', img: '/collection-bangles-campaign.png' },
+  { name: 'Bridal & Ceremony', description: 'Ornate sets for the rituals that matter.', number: '01', tone: 'jade', link: '/shop?category=bridal-sets', img: '/campaign-bridal.webp' },
+  { name: 'Bangles & Kadas', description: 'Pieces to layer, stack and make your own.', number: '02', tone: 'wine', link: '/shop?category=bangles', img: '/campaign-bangles.webp' },
   { name: 'Earrings', description: 'A small detail with a point of view.', number: '03', tone: 'sand', link: '/shop?category=earrings', img: '/catalogue-earrings.webp' },
 ];
 
 export default function Home() {
-  const { store, shipping, cod } = useStore();
+  const { store, shipping, cod, portfolioDemo } = useStore();
   const [result, setResult] = useState({ status: 'loading', products: [] });
   const [attempt, setAttempt] = useState(0);
 
@@ -26,8 +26,8 @@ export default function Home() {
 
   const benefits = [
     { icon: Gem, title: 'Rolled gold', subtitle: 'Made for dressing up or down' },
-    { icon: Truck, title: 'Delivery across India', subtitle: shipping.freeAbove > 0 ? `Free delivery over ${inr(shipping.freeAbove)}` : 'See delivery options at checkout' },
-    { icon: PackageCheck, title: cod.enabled ? 'Cash on delivery' : 'Order tracking', subtitle: cod.enabled ? 'Available on eligible orders' : 'See updates in your account' },
+    { icon: Truck, title: portfolioDemo ? 'Sample shipping' : 'Delivery across India', subtitle: shipping.freeAbove > 0 ? `Free delivery over ${inr(shipping.freeAbove)}` : 'See delivery options at checkout' },
+    { icon: PackageCheck, title: portfolioDemo ? 'Simulated checkout' : cod.enabled ? 'Cash on delivery' : 'Order tracking', subtitle: portfolioDemo ? 'No payment or delivery' : cod.enabled ? 'Available on eligible orders' : 'See updates in your account' },
   ];
 
   return (
@@ -45,7 +45,7 @@ export default function Home() {
             <div className="atelier-hero-index"><span>01</span><span aria-hidden="true" /><span>The Occasion Edit</span></div>
           </div>
           <figure className="atelier-hero-art">
-            <img src="/hero-jewellery-campaign.png" sizes="(max-width: 760px) 95vw, 55vw" alt="Gold Kundan bridal necklace with ruby and emerald stones on a deep green velvet bust" onError={event => { if (!event.currentTarget.src.endsWith('/atelier-art.svg')) event.currentTarget.src = '/atelier-art.svg'; }} width="1536" height="1024" fetchPriority="high" />
+            <img src="/campaign-bridal.webp" srcSet="/campaign-bridal-mobile.webp 750w, /campaign-bridal.webp 1400w" sizes="(max-width: 760px) 95vw, 55vw" alt="Gold Kundan bridal necklace with ruby and emerald stones on a deep green velvet bust" onError={event => { if (!event.currentTarget.src.endsWith('/atelier-art.svg')) event.currentTarget.src = '/atelier-art.svg'; }} width="1536" height="1024" fetchPriority="high" />
             <figcaption><span>New arrival</span><span>The bridal edit</span></figcaption>
           </figure>
         </div>
@@ -53,7 +53,7 @@ export default function Home() {
 
       <section className="atelier-feature" aria-labelledby="feature-title">
         <div className="atelier-container atelier-feature-grid">
-          <div className="atelier-feature-image"><img src="/collection-bangles-campaign.png" alt="Ornate gold bangles with ruby and green enamel details" width="1254" height="1254" loading="lazy" /></div>
+          <div className="atelier-feature-image"><img src="/campaign-bangles.webp" alt="Ornate gold bangles with ruby and green enamel details" width="1254" height="1254" loading="lazy" /></div>
           <div className="atelier-feature-copy">
             <span className="atelier-kicker">Made to be noticed</span>
             <h2 id="feature-title">The bangle stack, refined.</h2>

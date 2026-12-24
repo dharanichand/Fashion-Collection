@@ -1,44 +1,24 @@
-# One-click deploy on Render (https://render.com): New > Blueprint > pick this repo.
+# Public portfolio demo; real-store deployment uses a separate, private configuration.
+# Only this service receives the dedicated portfolio MongoDB credential.
 services:
   - type: web
-    name: fashion-collections
+    name: fashion-collections-atelier
     runtime: node
     plan: free
-    buildCommand: npm run build
-    startCommand: npm start
+    region: oregon
+    buildCommand: npm ci --ignore-scripts --omit=dev --prefix backend && npm ci --ignore-scripts --prefix frontend && npm run build --prefix frontend
+    startCommand: npm start --prefix backend
     healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
       - key: NODE_VERSION
         value: "22"
+      - key: PORTFOLIO_DEMO
+        value: "true"
       - key: JWT_SECRET
         generateValue: true
       - key: MONGODB_URI
         sync: false
-      - key: CLIENT_URL
-        sync: false
       - key: STORE_NAME
         value: Fashion Collections
-      - key: STORE_PHONE
-        sync: false
-      - key: STORE_WHATSAPP
-        sync: false
-      - key: STORE_EMAIL
-        sync: false
-      - key: STORE_ADDRESS
-        sync: false
-      - key: STORE_INSTAGRAM
-        sync: false
-      - key: RAZORPAY_KEY_ID
-        sync: false
-      - key: RAZORPAY_KEY_SECRET
-        sync: false
-      - key: RAZORPAY_WEBHOOK_SECRET
-        sync: false
-      - key: CLOUDINARY_CLOUD_NAME
-        sync: false
-      - key: CLOUDINARY_API_KEY
-        sync: false
-      - key: CLOUDINARY_API_SECRET
-        sync: false

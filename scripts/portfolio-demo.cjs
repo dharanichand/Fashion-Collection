@@ -29,7 +29,7 @@ const showcase = [
 ];
 const asEntry = (item, i) => {
   const [name, category, price, description] = item;
-  const categoryImage = {'jewellery-sets':'necklace',earrings:'earrings',bangles:'bangles',rings:'ring',mangalsutra:'necklace',anklets:'bangles','maang-tikka':'earrings'}[category];
+  const categoryImage = {'jewellery-sets':'necklace',earrings:'earrings',bangles:'bangles',rings:'ring',mangalsutra:'mangalsutra',anklets:'anklets','maang-tikka':'tikka'}[category];
   const imageFile = category === 'bridal-sets' ? 'atelier-jewellery.webp' : 'catalogue-' + categoryImage + '.webp';
   const fallback = fs.existsSync(path.join(__dirname, '../frontend/dist/atelier-jewellery.webp')) ?
     '/atelier-jewellery.webp' : '/atelier-art.svg';

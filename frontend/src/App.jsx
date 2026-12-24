@@ -1,5 +1,6 @@
 import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { useStore } from './context/StoreContext';
 import { AppProvider } from './context/AppContext';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
@@ -39,6 +40,8 @@ const ScrollToTop = () => {
 
 const Shell = () => {
   const { pathname } = useLocation();
+  const { portfolioDemo } = useStore();
+  React.useEffect(() => { document.documentElement.classList.toggle('portfolio-mode', portfolioDemo); return () => document.documentElement.classList.remove('portfolio-mode'); }, [portfolioDemo]);
   const isAdmin = pathname.startsWith('/admin');
   return (
     <>

@@ -9,7 +9,7 @@ const COLORS = { delivered: '#27AE60', cancelled: '#E74C3C', shipped: '#3498DB' 
 
 export default function Orders() {
   const { user, showToast } = useApp();
-  const { store } = useStore();
+  const { store, portfolioDemo } = useStore();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -21,7 +21,7 @@ export default function Orders() {
   useEffect(() => { if (user) load(); else setLoading(false); /* eslint-disable-next-line */ }, [user]);
 
   const cancel = async (order) => {
-    const reason = window.prompt('Why are you cancelling? (optional)', '');
+    const reason = portfolioDemo ? (window.confirm('Cancel this sample order?') ? 'Demo cancellation' : null) : window.prompt('Why are you cancelling? (optional)', '');
     if (reason === null) return;
     try {
       await orderAPI.cancel(order._id, reason || undefined);
@@ -36,7 +36,7 @@ export default function Orders() {
     <main className="section" style={{ paddingTop: '8rem', minHeight: '70vh' }}>
       <div className="container">
         <span className="label">Account</span>
-        <h1 className="display-md" style={{ margin: '1rem 0 2rem' }}>My Orders</h1>
+        <h1 className="display-md" style={{ margin: '1rem 0 2rem' }}>{portfolioDemo ? 'My sample orders' : 'My Orders'}</h1>{portfolioDemo && <p className="portfolio-sample">Simulated orders expire with your two-hour session. No real fulfilment or payment occurs.</p>}
         {loading ? <div className="loading-screen"><div className="spinner" /></div> : !orders.length ? (
           <div className="card" style={{ padding: '2rem' }}>No orders yet. <Link to="/shop" style={{ color: 'var(--gold)' }}>Start shopping</Link>.</div>
         ) : orders.map((order) => {
@@ -48,7 +48,7 @@ export default function Orders() {
                 <div style={{ textAlign: 'right' }}>
                   <strong>{inr(order.totalAmount)}</strong>
                   <p style={{ color: COLORS[order.orderStatus] || 'var(--off-white)', fontWeight: 600 }}>{STATUS_LABEL[order.orderStatus]}</p>
-                  <small style={{ color: 'var(--text-muted)' }}>{order.paymentMethod === 'cod' ? (order.paymentInfo?.status === 'paid' ? 'COD · paid' : 'Cash on delivery') : order.paymentInfo?.status === 'refunded' ? 'Refunded' : order.paymentInfo?.status === 'refund_pending' ? 'Refund in progress' : 'Paid online'}</small>
+                  <small style={{ color: 'var(--text-muted)' }}>{order.paymentMethod === 'cod' ? (portfolioDemo ? 'Simulated COD' : order.paymentInfo?.status === 'paid' ? 'COD · paid' : 'Cash on delivery') : order.paymentInfo?.status === 'refunded' ? 'Refunded' : order.paymentInfo?.status === 'refund_pending' ? 'Refund in progress' : 'Paid online'}</small>
                 </div>
               </div>
               <div style={{ marginTop: '1rem', display: 'grid', gap: '0.6rem' }}>

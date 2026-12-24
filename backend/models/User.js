@@ -51,12 +51,15 @@ const userSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Product'
   }],
+  demoExpiresAt: Date,
   createdAt: {
     type: Date,
     default: Date.now
   }
 });
 
+
+userSchema.index({ demoExpiresAt: 1 }, { expireAfterSeconds: 0 });
 
 userSchema.pre('save', async function(next) {
   if (!this.isModified('password') || !this.password) return next();

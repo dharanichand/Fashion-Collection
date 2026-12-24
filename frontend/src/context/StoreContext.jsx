@@ -6,7 +6,9 @@ const DEFAULTS = {
   store: { name: 'Fashion Collections', tagline: 'Rolled Gold Jewellery', phone: '', whatsapp: '', email: '', address: '', instagram: '', facebook: '', returnDays: 7 },
   shipping: { charge: 79, freeAbove: 999 },
   cod: { enabled: true, fee: 0, maxAmount: 10000 },
-  razorpayEnabled: true,
+  razorpayEnabled: false,
+  portfolioDemo: false,
+  configError: false,
   googleClientId: null,
   uploadEnabled: false,
 };
@@ -20,7 +22,7 @@ export const StoreProvider = ({ children }) => {
     let alive = true;
     API.get('/config')
       .then((res) => alive && setCfg({ ...DEFAULTS, ...res.data, loaded: true }))
-      .catch(() => alive && setCfg({ ...DEFAULTS, loaded: true }));
+      .catch(() => alive && setCfg({ ...DEFAULTS, loaded: true, configError: true }));
     return () => { alive = false; };
   }, []);
 
