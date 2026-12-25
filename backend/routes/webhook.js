@@ -24,6 +24,15 @@ router.post('/webhook', express.raw({ type: 'application/json' }), async (req, r
       const order = rzOrderId && await Order.findOne({ 'paymentInfo.razorpayOrderId': rzOrderId });
       if (order) await finalizePaidOrder(order, { paymentId: payment?.id });
     }
+    if(event.event==='refund.processed'){
+      const refund=event.payload?.refund?.entity;
+      if(refund?.id && refund?.payment_id && refund?.status==='processed' && refund?.currency==='INR'){
+        const order=await Order.findOne({'paymentInfo.razorpayPaymentId':refund.payment_id,'paymentInfo.refundId':refund.id,'paymentInfo.status':'refund_pending'});
+        if(order && refund.amount===Math.round(order.totalAmount*100)){
+          await Order.updateOne({_id:order._id,'paymentInfo.status':'refund_pending','paymentInfo.refundId':refund.id},{$set:{'paymentInfo.status':'refunded'}});
+        }
+      }
+    }
     res.json({ received: true });
   } catch (e) {
     console.error('Webhook error:', e.message);

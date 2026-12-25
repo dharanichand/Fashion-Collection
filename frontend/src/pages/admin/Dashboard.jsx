@@ -17,16 +17,16 @@ export default function Dashboard() {
   return (
     <>
       <div className="adm-grid adm-stats">
-        {stat('Revenue (all time)', inr(s.revenue))}
-        {stat('Orders (all time)', s.orders)}
-        {stat('Revenue today', inr(s.todayRevenue))}
+        {stat('Paid order value (30 days)', inr(s.revenue))}
+        {stat('Orders (30 days)', s.orders)}
+        {stat('Paid orders booked today (IST)', inr(s.todayRevenue))}
         {stat('Orders today', s.todayOrders)}
-        {stat('Customers', s.customers)}
+        {stat('New customers (30 days)', s.customers)}
         {stat('Products', s.productCount)}
       </div>
 
       <div className="adm-card" style={{ marginBottom: '1rem' }}>
-        <h2 className="adm-h">Orders by status</h2>
+        <h2 className="adm-h">Orders by status (30 days)</h2>
         <div className="adm-chips">
           {['placed', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'].map((st) => (
             <Link key={st} to={`/admin/orders?status=${st}`} className="adm-chip">{st}<b>{s.byStatus?.[st] || 0}</b></Link>

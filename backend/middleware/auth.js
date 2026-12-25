@@ -5,12 +5,18 @@ const { config } = require('../config/env');
 const protect = async (req, res, next) => {
   try {
     const header = req.headers.authorization || '';
-    const token = header.startsWith('Bearer ') ? header.split(' ')[1] : null;
+    const bearer=header.startsWith('Bearer ') ? header.split(' ')[1] : null;
+    const cookie=(req.headers.cookie||'').split(';').map(v=>v.trim()).find(v=>v.startsWith('fc_session='));
+    const token=bearer || (cookie && decodeURIComponent(cookie.slice('fc_session='.length)));
+    if (!bearer && cookie && !['GET','HEAD','OPTIONS'].includes(req.method)) {
+      const origin=req.get('origin');
+      if (!origin || (!config.clientUrls.includes(origin) && origin !== req.protocol+'://'+req.get('host'))) return res.status(403).json({success:false,message:'Invalid request origin'});
+    }
     if (!token) return res.status(401).json({ success: false, message: 'Please log in to continue' });
 
-    const decoded = jwt.verify(token, config.jwtSecret);
+    const decoded = jwt.verify(token, config.jwtSecret,{algorithms:['HS256']});
     const user = await User.findById(decoded.id).select('-password');
-    if (!user || (config.portfolioDemo && (!user.demoExpiresAt || user.demoExpiresAt <= new Date()))) return res.status(401).json({ success: false, message: 'Account not found' });
+    if (!user || (decoded.v || 0)!==(user.tokenVersion || 0) || (config.portfolioDemo && (!user.demoExpiresAt || user.demoExpiresAt <= new Date()))) return res.status(401).json({ success: false, message: 'Account not found' });
 
     req.user = user;
     next();

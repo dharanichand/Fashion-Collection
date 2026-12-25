@@ -21,12 +21,11 @@ jobs:
         run: |
           npm ci --ignore-scripts --prefix backend
           npm ci --ignore-scripts --prefix frontend
-      - name: Catalogue regression tests
-        run: node --test backend/tests/catalogue.test.js
-      - name: API and price checks
-        run: >-
-          node --test
-          --test-name-pattern='public config|admin and order endpoints|register validates input|unknown api route|pricing ignores|pricing merges|COD limit'
-          backend/tests/api.test.js
+      - name: Full API and catalogue regression suite
+        run: npm test --prefix backend
+      - name: Disposable MongoDB transaction integration tests
+        run: node --test backend/tests/order-transaction.integration.cjs
+        env:
+          MONGOMS_VERSION: '7.0.24'
       - name: Build the storefront
         run: npm run build --prefix frontend

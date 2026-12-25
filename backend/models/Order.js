@@ -22,16 +22,20 @@ const orderSchema = new mongoose.Schema({
     pincode: { type: String, required: true },
   },
   customerEmail: String,
+  checkoutKey: String,
+  checkoutFingerprint: String,
+  providerInit: { type: String, enum: ['creating', 'ready', 'uncertain'] },
   demoExpiresAt: Date,
 
   paymentMethod: { type: String, enum: ['razorpay', 'cod'], required: true },
   paymentInfo: {
     razorpayOrderId: { type: String, index: true, sparse: true },
-    razorpayPaymentId: String,
+    razorpayPaymentId: { type: String, unique: true, sparse: true },
     razorpaySignature: String,
     status: { type: String, enum: ['pending', 'paid', 'failed', 'refund_pending', 'refunded'], default: 'pending' },
     paidAt: Date,
     refundId: String,
+    refundStartedAt: Date,
   },
   stockDeducted: { type: Boolean, default: false },
 
@@ -51,13 +55,18 @@ const orderSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 orderSchema.index({ demoExpiresAt: 1 }, { expireAfterSeconds: 0 });
+orderSchema.index({ 'paymentInfo.razorpayOrderId': 1 }, { unique: true, name: 'provider_order_unique', partialFilterExpression: { 'paymentInfo.razorpayOrderId': { $type:'string' } } });
+orderSchema.index({ user: 1, checkoutKey: 1 }, { unique: true, partialFilterExpression: { checkoutKey: { $type: 'string' } } });
+orderSchema.index({ user: 1, createdAt: -1, _id: -1 });
+orderSchema.index({createdAt:-1,_id:-1});
+orderSchema.index({orderStatus:1,createdAt:-1,_id:-1});
 
 orderSchema.pre('validate', async function () {
   if (this.orderNumber) return;
   // FC-YYMMDD-XXXX, retried on the (very rare) collision by the unique index
   const d = new Date();
   const ymd = `${String(d.getFullYear()).slice(2)}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
-  const rand = Math.floor(1000 + Math.random() * 9000);
+  const rand = require('node:crypto').randomBytes(7).toString('hex').toUpperCase();
   this.orderNumber = `FC-${ymd}-${rand}`;
 });
 

@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Product = require('../models/Product');
 const Order = require('../models/Order');
+const StockMovement=require('../models/StockMovement');
 const { config } = require('../config/env');
 const { getRazorpay } = require('./razorpay');
 
@@ -9,7 +10,7 @@ class HttpError extends Error {
 }
 
 // Re-prices the cart from the database. Never trusts prices/shipping sent by the browser.
-async function priceCart(rawItems, paymentMethod) {
+async function priceCart(rawItems, paymentMethod, session) {
   if (!Array.isArray(rawItems) || !rawItems.length) throw new HttpError(400, 'Your cart is empty');
   if (rawItems.length > 30) throw new HttpError(400, 'Too many items in one order');
 
@@ -20,10 +21,13 @@ async function priceCart(rawItems, paymentMethod) {
     if (!mongoose.isValidObjectId(id) || !Number.isInteger(qty) || qty < 1 || qty > 10) {
       throw new HttpError(400, 'Invalid item in cart');
     }
-    merged.set(id, Math.min(10, (merged.get(id) || 0) + qty));
+    const combined = (merged.get(id) || 0) + qty;
+    if (combined > 10) throw new HttpError(400, 'Maximum 10 units per product');
+    merged.set(id, combined);
   }
 
-  const products = await Product.find({ _id: { $in: [...merged.keys()] }, isActive: { $ne: false } });
+  const lookup = Product.find({ _id: { $in: [...merged.keys()] }, isActive: { $ne: false } });
+  const products = await (session ? lookup.session(session) : lookup);
   const byId = new Map(products.map((p) => [p._id.toString(), p]));
 
   let subtotal = 0;
@@ -34,13 +38,15 @@ async function priceCart(rawItems, paymentMethod) {
     if (p.stock < quantity) {
       throw new HttpError(400, p.stock > 0 ? `Only ${p.stock} left of "${p.name}"` : `"${p.name}" is out of stock`);
     }
-    subtotal += p.price * quantity;
+    subtotal += Math.round(p.price * 100) * quantity;
     items.push({ product: p._id, name: p.name, sku: p.sku, price: p.price, quantity, image: p.images?.[0]?.url });
   }
 
-  const shippingCharge = subtotal >= config.shipping.freeAbove ? 0 : config.shipping.charge;
-  const codFee = paymentMethod === 'cod' ? config.cod.fee : 0;
-  const totalAmount = subtotal + shippingCharge + codFee;
+  const shippingPaise = subtotal >= Math.round(config.shipping.freeAbove * 100) ? 0 : Math.round(config.shipping.charge * 100);
+  const codPaise = paymentMethod === 'cod' ? Math.round(config.cod.fee * 100) : 0;
+  const totalAmount = (subtotal + shippingPaise + codPaise) / 100;
+  subtotal /= 100;
+  const shippingCharge = shippingPaise / 100, codFee = codPaise / 100;
 
   if (paymentMethod === 'cod') {
     if (!config.cod.enabled) throw new HttpError(400, 'Cash on Delivery is not available right now');
@@ -51,95 +57,142 @@ async function priceCart(rawItems, paymentMethod) {
   return { items, subtotal, shippingCharge, codFee, totalAmount };
 }
 
-// Conditionally decrement each item and compensate if a later item conflicts.
-// Cross-document atomicity under process failure requires a database transaction.
-async function deductStock(items) {
-  const done = [];
+// All non-demo stock mutations run in an Atlas/replica-set transaction.
+async function transaction(operation) {
+  const session = await mongoose.startSession();
+  try {
+    return await session.withTransaction(() => operation(session));
+  } catch (error) {
+    if (error.code === 20) throw new HttpError(503, 'Inventory operations require a MongoDB replica set.');
+    throw error;
+  } finally { await session.endSession(); }
+}
+async function recordMovement(product,delta,context,session){
+  if(delta!==0)await StockMovement.create([{product,delta,...context}],{session});
+}
+async function deductStock(items, session,context={reason:'checkout reservation'}) {
+  if (!session) throw new Error('Inventory deduction requires a transaction');
   for (const it of items) {
     const res = await Product.updateOne(
-      { _id: it.product, stock: { $gte: it.quantity } },
-      { $inc: { stock: -it.quantity } }
+      { _id: it.product, isActive: { $ne: false }, stock: { $gte: it.quantity } },
+      { $inc: { stock: -it.quantity } }, { session }
     );
-    if (res.modifiedCount !== 1) {
-      await restoreItems(done);
-      return false;
-    }
-    done.push(it);
+    if (res.modifiedCount !== 1) throw new HttpError(409, 'An item just sold out. Please review your cart.');
+    await recordMovement(it.product,-it.quantity,context,session);
   }
   return true;
 }
-
-async function restoreItems(items) {
-  for (const it of items) await Product.updateOne({ _id: it.product }, { $inc: { stock: it.quantity } });
+async function restoreItems(items, session,context={reason:'cancellation'}) {
+  if (!session) throw new Error('Inventory restoration requires a transaction');
+  for (const it of items) {
+    const result = await Product.updateOne({ _id: it.product }, { $inc: { stock: it.quantity } }, { session });
+    if (result.matchedCount !== 1) throw new HttpError(409, 'The order contains a missing inventory record; contact support.');
+    await recordMovement(it.product,it.quantity,context,session);
+  }
 }
-
-async function createOrderDoc(data, attempt = 0) {
+async function createOrderDoc(data, attempt = 0, session) {
+  // An order-number collision inside a transaction aborts it rather than retrying a failed transaction.
   try {
-    return await Order.create(data);
-  } catch (e) {
-    if (e.code === 11000 && e.keyPattern?.orderNumber && attempt < 5) {
+    return session ? (await Order.create([data], { session }))[0] : await Order.create(data);
+  } catch (error) {
+    if (!session && error.code === 11000 && error.keyPattern?.orderNumber && attempt < 5) {
       delete data.orderNumber;
       return createOrderDoc(data, attempt + 1);
     }
-    throw e;
+    throw error;
   }
 }
-
-// Called by BOTH the browser verify call and the Razorpay webhook. Safe to run twice.
+function customerOrder(order) {
+  const obj = order.toObject ? order.toObject() : {...order, paymentInfo:order.paymentInfo ? {...order.paymentInfo} : undefined};
+  delete obj.adminNotes; delete obj.checkoutKey; delete obj.checkoutFingerprint; delete obj.providerInit; delete obj.__v;
+  if (obj.paymentInfo) {
+    delete obj.paymentInfo.razorpaySignature; delete obj.paymentInfo.refundStartedAt;
+  }
+  return obj;
+}
+async function confirmCapturedPayment(order, paymentId) {
+  const rz = getRazorpay();
+  if (!rz || !paymentId) throw new HttpError(503, 'Payment verification is unavailable');
+  const payment = await rz.payments.fetch(paymentId);
+  if (payment.id !== paymentId || payment.order_id !== order.paymentInfo.razorpayOrderId ||
+      payment.status !== 'captured' || payment.currency !== 'INR' ||
+      payment.amount !== Math.round(order.totalAmount * 100)) {
+    throw new HttpError(409, 'Payment is not captured for this order and amount yet.');
+  }
+  return payment;
+}
+// Never repeat an ambiguous provider refund request automatically. A manual
+// reconciliation is required if the request failed after being transmitted.
+async function startRefund(order) {
+  const rz = getRazorpay();
+  if (!rz) return order;
+  const claim = await Order.findOneAndUpdate({ _id: order._id,
+    'paymentInfo.status': 'refund_pending', 'paymentInfo.refundStartedAt': { $exists: false },
+    'paymentInfo.razorpayPaymentId': { $exists: true } },
+    { $set: { 'paymentInfo.refundStartedAt': new Date() } }, { new: true });
+  if (!claim) return Order.findById(order._id);
+  try {
+    const refund = await rz.payments.refund(claim.paymentInfo.razorpayPaymentId, {
+      amount: Math.round(claim.totalAmount * 100), notes: { order: claim.orderNumber },
+      receipt: claim.orderNumber
+    });
+    await Order.updateOne({ _id: claim._id, 'paymentInfo.status': 'refund_pending' }, {
+      $set: { 'paymentInfo.refundId': refund.id,
+        ...(refund.status === 'processed' ? { 'paymentInfo.status': 'refunded' } : {}) }
+    });
+  } catch (e) {
+    console.error('Refund needs reconciliation', claim.orderNumber, e.name);
+    await Order.updateOne({ _id: claim._id }, { $set: { adminNotes: 'Refund request outcome uncertain. Reconcile in payment-provider dashboard before retrying.' } });
+  }
+  return Order.findById(order._id);
+}
 async function finalizePaidOrder(order, { paymentId, signature } = {}) {
-  const claimed = await Order.findOneAndUpdate(
-    { _id: order._id, 'paymentInfo.status': { $nin: ['paid', 'refund_pending', 'refunded'] } },
-    {
-      $set: {
-        'paymentInfo.status': 'paid',
-        'paymentInfo.razorpayPaymentId': paymentId,
-        'paymentInfo.razorpaySignature': signature,
-        'paymentInfo.paidAt': new Date(),
-      },
-    },
-    { new: true }
-  );
-  if (!claimed) return Order.findById(order._id); // already processed by the other path
-
-  const ok = claimed.stockDeducted ? true : await deductStock(claimed.items);
-  claimed.stockDeducted = ok || claimed.stockDeducted;
-  claimed.orderStatus = 'confirmed';
-  claimed.statusHistory.push({ status: 'confirmed', note: 'Payment received' });
-  if (!ok) {
-    claimed.adminNotes = '⚠️ PAID BUT ITEM WENT OUT OF STOCK. Contact the customer or refund this order.';
-  }
-  await claimed.save();
-  return claimed;
-}
-
-async function cancelOrder(order, { reason, by }) {
-  if (order.orderStatus === 'cancelled') return order;
-  if (order.stockDeducted) await restoreItems(order.items);
-  order.stockDeducted = false;
-  order.orderStatus = 'cancelled';
-  order.cancelledAt = new Date();
-  order.cancelReason = reason;
-  order.statusHistory.push({ status: 'cancelled', note: `${by}: ${reason || 'no reason given'}` });
-
-  if (order.paymentMethod === 'razorpay' && order.paymentInfo.status === 'paid') {
-    order.paymentInfo.status = 'refund_pending';
-    try {
-      const rz = getRazorpay();
-      if (rz && order.paymentInfo.razorpayPaymentId) {
-        const refund = await rz.payments.refund(order.paymentInfo.razorpayPaymentId, {
-          amount: Math.round(order.totalAmount * 100),
-          notes: { order: order.orderNumber },
-        });
-        order.paymentInfo.status = 'refunded';
-        order.paymentInfo.refundId = refund.id;
-      }
-    } catch (e) {
-      console.error('Auto-refund failed for', order.orderNumber, e?.error?.description || e.message);
-      order.adminNotes = `${order.adminNotes ? order.adminNotes + '\n' : ''}⚠️ Auto-refund failed. Refund manually in the Razorpay dashboard.`;
+  await confirmCapturedPayment(order, paymentId);
+  const done = await transaction(async session => {
+    const current = await Order.findById(order._id).session(session);
+    if (!current) throw new HttpError(404, 'Order not found');
+    if (['paid','refund_pending','refunded'].includes(current.paymentInfo.status)) return current;
+    current.paymentInfo.razorpayPaymentId = paymentId;
+    current.paymentInfo.razorpaySignature = signature;
+    current.paymentInfo.paidAt = new Date();
+    if (current.orderStatus === 'cancelled' || !current.stockDeducted) {
+      current.orderStatus = 'cancelled';
+      current.paymentInfo.status = 'refund_pending';
+      current.adminNotes = 'Captured payment for cancelled or unreserved order. Refund required.';
+    } else {
+      current.paymentInfo.status = 'paid';
+      current.orderStatus = 'confirmed';
+      current.statusHistory.push({ status: 'confirmed', note: 'Captured payment verified' });
     }
-  }
-  await order.save();
-  return order;
+    await current.save({ session });
+    return current;
+  });
+  return done.paymentInfo.status === 'refund_pending' ? startRefund(done) : done;
 }
-
-module.exports = { HttpError, priceCart, deductStock, restoreItems, createOrderDoc, finalizePaidOrder, cancelOrder };
+async function cancelOrder(order, { reason, by }) {
+  if (config.portfolioDemo) {
+    const changed = await Order.findOneAndUpdate({ _id: order._id, orderStatus: { $in: ['placed','confirmed'] } },
+      { $set: { orderStatus: 'cancelled', stockDeducted: false, cancelledAt: new Date(), cancelReason: reason },
+        $push: { statusHistory: { status: 'cancelled', note: 'Demo cancellation' } } }, { new: true });
+    return changed || Order.findById(order._id);
+  }
+  const done = await transaction(async session => {
+    const current = await Order.findById(order._id).session(session);
+    if (!current) throw new HttpError(404, 'Order not found');
+    if (current.orderStatus === 'cancelled') return current;
+    const allowed = by === 'Customer' ? ['placed', 'confirmed'] : ['placed', 'confirmed', 'processing'];
+    if (!allowed.includes(current.orderStatus)) throw new HttpError(409, 'Shipped or delivered orders require a separate returns process.');
+    if (current.paymentMethod === 'cod' && current.paymentInfo.status === 'paid') throw new HttpError(409, 'Paid COD order requires manual returns/reconciliation.');
+    if (current.stockDeducted) await restoreItems(current.items, session,{actor:current.user,reason:'order cancellation',reference:current.orderNumber});
+    current.stockDeducted = false;
+    current.orderStatus = 'cancelled';
+    current.cancelledAt = new Date();
+    current.cancelReason = reason;
+    current.statusHistory.push({ status: 'cancelled', note: `${by}: ${reason || 'no reason given'}` });
+    if (current.paymentMethod === 'razorpay' && current.paymentInfo.status === 'paid') current.paymentInfo.status = 'refund_pending';
+    await current.save({ session });
+    return current;
+  });
+  return done.paymentInfo.status === 'refund_pending' ? startRefund(done) : done;
+}
+module.exports = { HttpError, priceCart, deductStock, restoreItems, createOrderDoc, finalizePaidOrder, cancelOrder, transaction, customerOrder, startRefund, recordMovement };

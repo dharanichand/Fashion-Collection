@@ -34,8 +34,9 @@ async function request(path, { data, token, status = 200 } = {}) {
   const shopper = await request('/api/auth/register',{status:201,data:{
     name:'Portfolio Smoke Shopper',email:'shopper-'+randomUUID()+'@example.test',password:'LocalShopperSmoke42!'
   }});
+  const quote = await request('/api/orders/quote',{token:shopper.token,data:{items:[{productId:product._id,quantity:1}],paymentMethod:'cod'}});
   const purchase = await request('/api/orders/checkout',{status:201,token:shopper.token,data:{
-    items:[{productId:product._id,quantity:1}], paymentMethod:'cod',
+    items:[{productId:product._id,quantity:1}], paymentMethod:'cod', checkoutKey:randomUUID(),expectedTotal:quote.totalAmount,
     shippingAddress:{name:'Portfolio Smoke Shopper',phone:'9000000000',street:'123 Example Test Street',
       city:'Tenali',state:'Andhra Pradesh',pincode:'522201'}
   }});

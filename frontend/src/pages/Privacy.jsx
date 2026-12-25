@@ -4,7 +4,7 @@ import { useStore } from '../context/StoreContext';
 
 export default function Privacy() {
   const { store, portfolioDemo } = useStore();
-  if (portfolioDemo) return <PolicyPage title="Portfolio privacy"><p>This public demonstration does not ask for a real email, name, phone number, delivery address, or payment details. A temporary synthetic account and its sample orders are stored in a dedicated MongoDB database and expire after two hours. Cart, wishlist and session credentials are stored in your browser. The hosting provider may process ordinary network request metadata. Do not submit personal data to the demo.</p></PolicyPage>;
+  if (portfolioDemo) return <PolicyPage title="Portfolio privacy"><p>This public demonstration does not ask for a real email, name, phone number, delivery address, or payment details. A temporary synthetic account and its sample orders are stored in a dedicated MongoDB database and expire after two hours. Cart and wishlist are stored in browser storage, scoped to the temporary account. The session uses a short-lived HttpOnly cookie. The hosting provider may process ordinary network request metadata. Do not submit personal data to the demo.</p></PolicyPage>;
   return (
     <PolicyPage title="Privacy Policy">
       <p>{store.name} respects your privacy. This is how we handle your information.</p>

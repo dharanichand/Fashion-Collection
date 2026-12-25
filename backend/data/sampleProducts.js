@@ -24,7 +24,7 @@ const epoch = Date.UTC(2026, 10, 15);
 const rows = designs.flatMap(({ variations, ...design }, index) => {
   if (!variations?.length) return [{ ...base, ...design, createdAt: new Date(epoch + index * 86400000) }];
   return variations.map((dimensions, i) => ({
-    ...base, ...design, name: i === 0 ? design.name : design.name + ' · ' + dimensions,
+    ...base, ...design, designSku:design.sku,variantLabel:dimensions, name: i === 0 ? design.name : design.name + ' · ' + dimensions,
     sku: i === 0 ? design.sku : design.sku + '-' + (i + 1),
     dimensions, price: design.price + i * 20, originalPrice: design.originalPrice + i * 20,
     stock: i === 3 ? 0 : 5 + i,

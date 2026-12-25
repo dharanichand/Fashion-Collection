@@ -5,28 +5,18 @@ const API = axios.create({
   withCredentials: true
 });
 
-API.interceptors.request.use(config => {
-  const token = localStorage.getItem('fc_token');
-  if (token) config.headers.Authorization = `Bearer ${token}`;
-  return config;
-});
-
-API.interceptors.response.use(
-  res => res,
-  err => {
-    // Only clear a session that was actually sent; a failed login attempt is not an expired session.
-    if (err.response?.status === 401 && err.config?.headers?.Authorization) {
-      localStorage.removeItem('fc_token');
-      localStorage.removeItem('fc_user');
-      window.dispatchEvent(new Event('fc-session-expired'));
-    }
-    return Promise.reject(err);
+API.interceptors.response.use(res=>res,err=>{
+  if (err.response?.status===401 && !/\/auth\/(?:login|register|google|demo)$/.test(err.config?.url||'')) {
+    sessionStorage.removeItem('fc_user');
+    window.dispatchEvent(new Event('fc-session-expired'));
   }
-);
+  return Promise.reject(err);
+});
 
 // Auth
 export const authAPI = {
   demo: () => API.post('/auth/demo', {}),
+  logout:()=>API.post('/auth/logout',{}),
   register: (data) => API.post('/auth/register', data),
   login: (data) => API.post('/auth/login', data),
   google: (credential) => API.post('/auth/google', { credential }),
@@ -38,7 +28,7 @@ export const authAPI = {
 // Products
 export const productsAPI = {
   getAll: (params, config) => API.get('/products', { ...config, params }),
-  getOne: (id) => API.get(`/products/${id}`),
+  getOne: (id,config) => API.get(`/products/${id}`,config),
   addReview: (id, data) => API.post(`/products/${id}/reviews`, data),
 };
 
@@ -47,7 +37,7 @@ export const orderAPI = {
   quote: (data) => API.post('/orders/quote', data),
   checkout: (data) => API.post('/orders/checkout', data),
   verifyPayment: (data) => API.post('/orders/verify', data),
-  mine: () => API.get('/orders/mine'),
+  mine: (before) => API.get('/orders/mine',{params:{before}}),
   get: (id) => API.get(`/orders/${id}`),
   cancel: (id, reason) => API.post(`/orders/${id}/cancel`, { reason }),
 };

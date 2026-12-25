@@ -14,7 +14,7 @@ A full-stack jewellery storefront and store-management dashboard built with Reac
 
 ## Run locally
 
-Use **Node.js 22.12 or newer**, npm and a running MongoDB instance. Use a disposable local database for the demo, not a store's production database.
+Use **Node.js 22.12 or newer**, npm and a running MongoDB replica set (e.g. Atlas or a local single-node replica set). Use a disposable local database for the demo, not a store's production database.
 
 ```sh
 npm ci
@@ -118,3 +118,10 @@ FASHION_TEST_URL=http://127.0.0.1:5182 python scripts/public-portfolio-browser.p
 ```
 
 The public Render deployment was independently tested end-to-end. The local real-store stock path uses conditional decrements and compensates partial failure; it is not claimed as a distributed transaction or production-load guarantee.
+
+## Safety hardening
+Real-store stock reservation and cancellation require a MongoDB replica set. Public synthetic demo checkout remains non-depleting. Checkout uses a stable client key, confirmed amount, transactional stock reservation, and captures payment only after provider verification. Ambiguous gateway requests and refunds require operator reconciliation; never manually repeat a provider action blindly. Payment capture and refunds are not certified by local tests. Configure payment.captured, order.paid and refund.processed webhooks. Pending orders remain visible to store staff; expired or ambiguous provider sessions need manual reconciliation before inventory release. Existing databases must be checked for duplicate SKUs/provider IDs before creating unique indexes. Run the disposable transaction test with `MONGOMS_VERSION=7.0.24 node --test backend/tests/order-transaction.integration.cjs`.
+
+
+### Operational checks
+Only synthetic local data belongs in these tests. Start the local demo with a disposable MongoDB replica set for real-store stock tests. Run `node scripts/concurrent-catalogue-smoke.cjs http://127.0.0.1:5180` for a bounded mixed-reader smoke test; report p50/p95/p99 and error count separately from the historical 100,000-row newest-sort benchmark. It is not a capacity claim. Inventory reservation, restoration and admin adjustments append movement records from this version onward; the initial imported stock is not historical ledger evidence. Production logs contain request identifiers, coarse route families, timing and status, without request bodies or query terms. Filter HTTP 5xx responses and compare latency trends before a rollout; keep a known-good commit for rollback. Admin summaries use bounded 30-day windows and paid revenue only, with IST daily cutoffs. Health reports Mongo connection readiness. Audit provider reconciliation manually after ambiguous checkout/refund, and verify backup restore, actual gateway sandbox tests and alerts before commerce use.

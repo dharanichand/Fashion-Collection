@@ -1,33 +1,38 @@
+import { authAPI } from '../api';
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 
 const AppContext = createContext();
+function savedUser(){try{return JSON.parse(sessionStorage.getItem('fc_user'));}catch{return null;}}
+function savedList(name,id){try{const x=JSON.parse(localStorage.getItem('fc_'+name+'_'+(id||'guest')));return Array.isArray(x)?x:[];}catch{return [];}}
+
 
 export const AppProvider = ({ children }) => {
   const [user, setUser] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('fc_user')); } catch { return null; }
+    return savedUser();
   });
   const [cart, setCart] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('fc_cart')) || []; } catch { return []; }
+    return savedList('cart',savedUser()?.id);
   });
   const [wishlist, setWishlist] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('fc_wishlist')) || []; } catch { return []; }
+    return savedList('wishlist',savedUser()?.id);
   });
   const [cartOpen, setCartOpen] = useState(false);
   const [toasts, setToasts] = useState([]);
 
   useEffect(() => {
-    const expire = () => setUser(null);
+    localStorage.removeItem('fc_token');localStorage.removeItem('fc_user');
+    const expire = () => {setUser(null);setCart(savedList('cart'));setWishlist(savedList('wishlist'));};
     window.addEventListener('fc-session-expired', expire);
     return () => window.removeEventListener('fc-session-expired', expire);
   }, []);
 
   useEffect(() => {
-    localStorage.setItem('fc_cart', JSON.stringify(cart));
-  }, [cart]);
+    localStorage.setItem('fc_cart_'+(user?.id||'guest'),JSON.stringify(cart));
+  }, [cart,user?.id]);
 
   useEffect(() => {
-    localStorage.setItem('fc_wishlist', JSON.stringify(wishlist));
-  }, [wishlist]);
+    localStorage.setItem('fc_wishlist_'+(user?.id||'guest'),JSON.stringify(wishlist));
+  }, [wishlist,user?.id]);
 
   const showToast = useCallback((message, type = 'info') => {
     const id = Date.now();
@@ -36,15 +41,21 @@ export const AppProvider = ({ children }) => {
   }, []);
 
   const login = (data) => {
+    if(data.user.id!==user?.id){
+      const owned=savedList('cart',data.user.id);const wishes=savedList('wishlist',data.user.id);
+      if(!user){for(const item of cart){if(!owned.some(v=>v._id===item._id)) owned.push(item);}for(const item of wishlist){if(!wishes.some(v=>v._id===item._id))wishes.push(item);}}
+      setCart(owned);setWishlist(wishes);localStorage.removeItem('fc_cart_guest');localStorage.removeItem('fc_wishlist_guest');
+    }
     setUser(data.user);
-    localStorage.setItem('fc_token', data.token);
-    localStorage.setItem('fc_user', JSON.stringify(data.user));
+    localStorage.removeItem('fc_token');
+    sessionStorage.setItem('fc_user', JSON.stringify(data.user));
   };
 
-  const logout = () => {
-    setUser(null);
+  const logout = async () => {
+    try { await authAPI.logout(); } catch { return showToast('Could not sign out. Try again.', 'error'); }
+    setUser(null);setCart(savedList('cart'));setWishlist(savedList('wishlist'));
     localStorage.removeItem('fc_token');
-    localStorage.removeItem('fc_user');
+    sessionStorage.removeItem('fc_user');
     showToast('Logged out successfully', 'info');
   };
 

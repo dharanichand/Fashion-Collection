@@ -4,7 +4,7 @@ const { once } = require('node:events');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
-const { MongoMemoryServer } = require('../backend/node_modules/mongodb-memory-server');
+const { MongoMemoryReplSet } = require('../backend/node_modules/mongodb-memory-server');
 const mongoose = require('../backend/node_modules/mongoose');
 
 const extra = Number(process.env.PORTFOLIO_DEMO_ROWS || 72);
@@ -50,7 +50,7 @@ async function stop() {
   if (mongo) await mongo.stop();
 }
 async function main() {
-  mongo = await MongoMemoryServer.create({instance:{ip:'127.0.0.1',launchTimeout:60000,dbName:'fashion_portfolio_only',args:['--nounixsocket','--setParameter','diagnosticDataCollectionEnabled=false']}});
+  mongo = await MongoMemoryReplSet.create({replSet:{count:1,ip:'127.0.0.1',dbName:'fashion_portfolio_only',args:['--nounixsocket','--setParameter','diagnosticDataCollectionEnabled=false']}});
   process.env.MONGODB_URI = mongo.getUri('fashion_portfolio_only');
   process.env.JWT_SECRET = require('node:crypto').randomBytes(32).toString('hex');
   for (const key of Object.keys(process.env)) {

@@ -1,6 +1,8 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const Product = require('../models/Product');
+const Order = require('../models/Order');
+const {transaction,HttpError}=require('../lib/orders');
 const categories = require('../config/categories');
 const { protect } = require('../middleware/auth');
 const asyncHandler = require('../lib/asyncHandler');
@@ -30,6 +32,7 @@ router.get('/', asyncHandler(async (req, res) => {
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
   const limit = Math.min(48, Math.max(1, parseInt(req.query.limit, 10) || 24));
 
+  if (page * limit > 10000) throw Object.assign(new Error('Use cursor pagination for deep pages'),{status:400});
   const query = { isActive: { $ne: false } };
   if (typeof category === 'string' && category) query.category = category;
   if (featured === 'true') query.featured = true;
@@ -55,8 +58,8 @@ router.get('/', asyncHandler(async (req, res) => {
   const sortObj = { [field]: direction, _id: direction };
 
   const run = (q) => Promise.all([
-    Product.countDocuments(q),
-    Product.find(q).select(LIST_FIELDS).sort(sortObj).skip((page - 1) * limit).limit(limit).lean(),
+    Product.countDocuments(q).maxTimeMS(4000),
+    Product.find(q).select(LIST_FIELDS).sort(sortObj).skip((page - 1) * limit).limit(limit).maxTimeMS(4000).lean(),
   ]);
   let [total, products] = textQuery ? await run(textQuery) : await run(query);
   if (textQuery && total === 0) [total, products] = await run(query);
@@ -68,9 +71,10 @@ router.get('/', asyncHandler(async (req, res) => {
 
 router.get('/:id', asyncHandler(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ success: false, message: 'Product not found' });
-  const product = await Product.findOne({ _id: req.params.id, isActive: { $ne: false } }).select('-reviews.user').lean();
+  const product = await Product.findOne({ _id: req.params.id, isActive: { $ne: false } }).select('-reviews.user').slice('reviews',-30).lean();
   if (!product) return res.status(404).json({ success: false, message: 'Product not found' });
-  res.json({ success: true, product });
+  const variants=product.designSku ? await Product.find({designSku:product.designSku,isActive:{$ne:false}}).select('variantLabel sku price stock').sort({sku:1}).limit(50).maxTimeMS(4000).lean() : [];
+  res.json({ success: true, product:{...product,variants} });
 }));
 
 router.post('/:id/reviews', protect, (req,res,next) => config.portfolioDemo ? res.status(403).json({success:false,message:'Public reviews are disabled in the portfolio demo'}) : next(), validate(z.object({
@@ -78,15 +82,18 @@ router.post('/:id/reviews', protect, (req,res,next) => config.portfolioDemo ? re
   comment: z.string().trim().max(1000).optional(),
 })), asyncHandler(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ success: false, message: 'Product not found' });
-  const product = await Product.findById(req.params.id);
-  if (!product) return res.status(404).json({ success: false, message: 'Product not found' });
-  if (product.reviews.some((r) => r.user && r.user.toString() === req.user._id.toString())) {
-    return res.status(400).json({ success: false, message: 'You already reviewed this product' });
-  }
-  product.reviews.push({ user: req.user._id, name: req.user.name, rating: req.body.rating, comment: req.body.comment });
-  product.ratings.count = product.reviews.length;
-  product.ratings.average = Math.round((product.reviews.reduce((a, r) => a + r.rating, 0) / product.reviews.length) * 10) / 10;
-  await product.save();
+  await transaction(async session=>{
+    const purchase=await Order.exists({user:req.user._id,'items.product':req.params.id,orderStatus:'delivered','paymentInfo.status':'paid'}).session(session);
+    if(!purchase)throw new HttpError(403,'Only verified purchases can be reviewed');
+    const product=await Product.findOne({_id:req.params.id,isActive:{$ne:false}}).session(session);
+    if(!product)throw new HttpError(404,'Product not found');
+    if(product.reviews.some(r=>r.user && r.user.toString()===req.user._id.toString()))throw new HttpError(409,'You already reviewed this product');
+    if(product.reviews.length>=500)throw new HttpError(409,'Review capacity reached; contact support');
+    product.reviews.push({user:req.user._id,name:req.user.name,rating:req.body.rating,comment:req.body.comment});
+    product.ratings.count=product.reviews.length;
+    product.ratings.average=Math.round(product.reviews.reduce((sum,r)=>sum+r.rating,0)/product.reviews.length*10)/10;
+    await product.save({session});
+  });
   res.status(201).json({ success: true, message: 'Thanks for your review!' });
 }));
 

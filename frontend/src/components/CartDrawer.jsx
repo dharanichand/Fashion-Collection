@@ -1,4 +1,4 @@
-import React from 'react';
+import React,{useEffect,useRef} from 'react';
 import { X, Plus, Minus, Trash2, ShoppingBag } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
@@ -7,6 +7,12 @@ import { useStore } from '../context/StoreContext';
 const CartDrawer = () => {
   const { cart, cartOpen, setCartOpen, removeFromCart, updateQty, cartTotal, cartCount } = useApp();
   const navigate = useNavigate();
+  const dialog=useRef(null);
+  useEffect(()=>{
+    const el=dialog.current;if(!el)return;
+    if(cartOpen && !el.open)el.showModal();
+    if(!cartOpen && el.open)el.close();
+  },[cartOpen]);
   const { shipping: rules } = useStore();
   const shipping = cartTotal >= rules.freeAbove ? 0 : rules.charge;
 
@@ -17,8 +23,7 @@ const CartDrawer = () => {
 
   return (
     <>
-      <div className={`drawer-backdrop ${cartOpen ? 'open' : ''}`} onClick={() => setCartOpen(false)} />
-      <div className={`drawer ${cartOpen ? 'open' : ''}`}>
+      <dialog ref={dialog} aria-label="Shopping cart" onClose={()=>setCartOpen(false)} className={`drawer ${cartOpen ? 'open' : ''}`} style={{margin:0,marginLeft:'auto',maxHeight:'none',maxWidth:'100%'}}>
         <div className="drawer-header">
           <div>
             <div className="display-sm" style={{ fontSize: '1.4rem' }}>Your Cart</div>
@@ -63,6 +68,7 @@ const CartDrawer = () => {
                         <Plus size={12} />
                       </button>
                       <button
+                        aria-label={`Remove ${item.name} from cart`}
                         onClick={() => removeFromCart(item._id)}
                         style={{ marginLeft: 'auto', color: 'var(--text-muted)', padding: '4px', borderRadius: '2px', transition: 'color 0.2s' }}
                         onMouseOver={e => e.currentTarget.style.color = '#E74C3C'}
@@ -114,7 +120,7 @@ const CartDrawer = () => {
             </button>
           </div>
         )}
-      </div>
+      </dialog>
     </>
   );
 };

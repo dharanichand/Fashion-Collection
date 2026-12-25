@@ -267,3 +267,7 @@ html[data-theme="dark"] .atelier-search-dialog :focus-visible { outline-color: #
 .atelier-route-loading { display: flex; align-items: center; justify-content: center; gap: .8rem; min-height: 48vh; padding-top: 80px; color: var(--text-light); }
 .atelier-route-loading .spinner { width: 26px; height: 26px; border-width: 2px; }
 @media (prefers-reduced-motion: reduce) { .atelier-route-loading .spinner { animation: none; } }
+
+/* Native modal preserves keyboard focus and disables background interaction. */
+dialog.drawer::backdrop { background:rgba(10,10,10,.55); }
+dialog.drawer:not([open]){display:none;}

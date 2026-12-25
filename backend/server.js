@@ -1,4 +1,6 @@
 const path = require('path');
+const { randomUUID }=require('node:crypto');
+const mongoose=require('mongoose');
 const fs = require('fs');
 const express = require('express');
 const cors = require('cors');
@@ -13,8 +15,24 @@ validate();
 const app = express();
 app.set('trust proxy', 1); // Render / Railway / Nginx sit in front of the app
 
-app.use(helmet({ contentSecurityPolicy: false, crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+app.use(helmet({ contentSecurityPolicy: {
+  directives:{ defaultSrc:["'self'"], scriptSrc:["'self'", "https://checkout.razorpay.com", "https://accounts.google.com"], scriptSrcAttr:["'none'"],
+    styleSrc:["'self'","'unsafe-inline'","https://accounts.google.com"], imgSrc:["'self'","https:","data:"], fontSrc:["'self'"],
+    connectSrc:["'self'","https://api.razorpay.com","https://accounts.google.com"], frameSrc:["https://api.razorpay.com","https://checkout.razorpay.com","https://accounts.google.com"], upgradeInsecureRequests:config.isProd?[]:null }
+}, crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use(compression());
+app.use((req,res,next)=>{
+  req.requestId=randomUUID();res.set('X-Request-ID',req.requestId);
+  if(config.isProd){
+    const started=process.hrtime.bigint();
+    const match=/^\/api\/(auth|orders|admin|products|payment|health|config)(?:\/|$)/.exec(req.path);
+    const family=match?'/api/'+match[1]:'static-or-other';
+    res.on('finish',()=>console.log(JSON.stringify({event:'http',requestId:req.requestId,method:req.method,
+      // Only coarse route families; never log query strings, request bodies, or account identifiers.
+      route:family,status:res.statusCode,durationMs:Number(process.hrtime.bigint()-started)/1e6})));
+  }
+  next();
+});
 if (!config.isProd) app.use(morgan('dev'));
 app.use(cors({
   origin: (origin, cb) => (!origin || config.clientUrls.includes(origin) ? cb(null, true) : cb(null, false)),
@@ -61,12 +79,13 @@ app.use((err, req, res, next) => {
   if (err.code === 11000) return res.status(409).json({ success: false, message: 'This record already exists' });
   if (err.name === 'ValidationError') return res.status(400).json({ success: false, message: Object.values(err.errors)[0]?.message || err.message });
   if (err.name === 'MulterError' || /Only JPG/.test(err.message)) return res.status(400).json({ success: false, message: err.message });
-  console.error(err);
+  if(config.isProd)console.error(JSON.stringify({event:'request_error',requestId:req.requestId,name:err.name,code:err.code,status:err.status||500}));else console.error(err);
   res.status(err.status || 500).json({ success: false, message: config.isProd ? 'Something went wrong. Please try again.' : err.message });
 });
 
 const start = async () => {
   await connectDB();
+  if(!config.portfolioDemo)await require('./models/StockMovement').init();
   // First run on a developer machine: load demo products so the shop is not empty.
   // (Never in production — add real products from /admin there.)
   if (config.portfolioDemo) {
@@ -78,11 +97,17 @@ const start = async () => {
       console.log('Loaded demo products (first run). Replace them from /admin.');
     }
   }
-  app.listen(config.port, () => {
+  const server=app.listen(config.port, () => {
     console.log(`\n✨ ${config.store.name} API on port ${config.port} (${config.isProd ? 'production' : 'development'})`);
     console.log(`   Online payments: ${config.razorpayEnabled ? 'ON' : 'OFF (add Razorpay keys)'} | COD: ${config.cod.enabled ? 'ON' : 'OFF'} | Image upload: ${config.cloudinaryEnabled ? 'ON' : 'OFF'}`);
   });
+  let stopping=false;
+  const stop=()=>{
+    if(stopping)return;stopping=true;
+    const force=setTimeout(()=>process.exit(1),10000);force.unref();
+    server.close(async()=>{await mongoose.disconnect();clearTimeout(force);process.exit(0);});
+  };
+  process.once('SIGTERM',stop);process.once('SIGINT',stop);
 };
-
 if (require.main === module) start().catch(error => { console.error('Startup failed:', error.name || 'Error'); process.exit(1); });
 module.exports = app;

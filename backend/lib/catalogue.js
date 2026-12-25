@@ -152,7 +152,7 @@ async function cursorPage(Product, params) {
   const run = (mode, filter = buildFindQuery(options, mode, cursor), limit = options.limit + 1) => {
     const finder = Product.find(filter);
     // Exact SKU matches are sparse; prevent an index scan in display sort order.
-    if (mode === 'sku') finder.hint({ sku: 1 });
+    if (mode === 'sku') finder.hint('sku_1');
     return finder.select(`${LIST_FIELDS} createdAt`)
       .slice('images', 2)
       .sort(sort)

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Truck, CreditCard, Banknote, ShieldCheck } from 'lucide-react';
 import { orderAPI } from '../api';
@@ -21,6 +21,7 @@ export default function Checkout() {
   const { store, shipping, cod, razorpayEnabled, loaded, portfolioDemo, configError } = useStore();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
+  const attempt=useRef(null), inFlight=useRef(false);
   const [method, setMethod] = useState('');
   const [notes, setNotes] = useState('');
   const [quote, setQuote] = useState(null);
@@ -58,28 +59,40 @@ export default function Checkout() {
   const update = (key, value) => setAddress((prev) => ({ ...prev, [key]: value }));
 
   const finish = (order) => {
+    attempt.current=null;sessionStorage.removeItem('fc_checkout_attempt');
     clearCart();
     navigate(`/order-success/${order._id}`, { replace: true });
   };
 
   const placeOrder = async (e) => {
     e.preventDefault();
+    if(inFlight.current) return;
     if (!cart.length) return showToast('Your cart is empty', 'info');
     if (!method) return showToast('Please choose a payment method', 'info');
     if (!freshQuote) return showToast('Wait for the server to confirm your totals', 'info');
     if (!portfolioDemo && !/^[6-9]\d{9}$/.test(address.phone.replace(/\D/g, '').slice(-10))) return showToast('Enter a valid 10-digit mobile number', 'error');
     if (!portfolioDemo && !/^[1-9]\d{5}$/.test(address.pincode)) return showToast('Enter a valid 6-digit pincode', 'error');
 
-    setLoading(true);
+    setLoading(true);inFlight.current=true;
+    let modalOpen=false;
     try {
       const payload = {
         items: cart.map((i) => ({ productId: i._id, quantity: i.quantity })),
         paymentMethod: method,
         ...(!portfolioDemo ? { shippingAddress: { ...address, phone: address.phone.replace(/\D/g, '').slice(-10) }, notes: notes || undefined } : {}),
       };
+      payload.expectedTotal=freshQuote.totalAmount;
+      // Store only a hash and random key, not address or personal information.
+      const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(payload))))).map(v=>v.toString(16).padStart(2,'0')).join('');
+      let previous=attempt.current;
+      try {previous=previous||JSON.parse(sessionStorage.getItem('fc_checkout_attempt'));} catch {}
+      if (!previous || previous.hash!==hash || previous.user!==user.id) previous={hash,user:user.id,key:crypto.randomUUID()};
+      attempt.current=previous;sessionStorage.setItem('fc_checkout_attempt',JSON.stringify(previous));
+      payload.checkoutKey=previous.key;
       const { data } = await orderAPI.checkout(payload);
 
-      if (method === 'cod') return finish(data.order);
+      if (method === 'cod' || (data.order.paymentInfo?.status==='paid' && !data.razorpay)) return finish(data.order);
+      if (!data.razorpay) throw new Error('Order is no longer payable. Check your order history.');
 
       const ok = await loadRazorpay();
       if (!ok) throw new Error('Could not load the payment window. Check your internet and try again.');
@@ -104,16 +117,16 @@ export default function Checkout() {
             finish(verify.data.order);
           } catch (err) {
             showToast(err.response?.data?.message || 'Payment received but confirmation failed. Please contact the store.', 'error');
-          }
+          } finally {inFlight.current=false;setLoading(false);}
         },
-        modal: { ondismiss: () => { setLoading(false); showToast('Payment cancelled. Your cart is saved.', 'info'); } },
+        modal: { ondismiss: () => { inFlight.current=false;setLoading(false); showToast('Payment cancelled. Your cart is saved.', 'info'); } },
       });
       rz.on('payment.failed', (r) => showToast(r.error?.description || 'Payment failed. Please try again.', 'error'));
-      rz.open();
+      rz.open();modalOpen=true;
     } catch (err) {
       showToast(err.response?.data?.message || err.message || 'Could not place the order', 'error');
     } finally {
-      setLoading(false);
+      if(!modalOpen){setLoading(false);inFlight.current=false;}
     }
   };
 

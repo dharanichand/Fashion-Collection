@@ -12,9 +12,10 @@ export default function Orders() {
   const { store, portfolioDemo } = useStore();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [next,setNext]=useState(null);
 
-  const load = async () => {
-    try { setOrders((await orderAPI.mine()).data.orders || []); }
+  const load = async (cursor) => {
+    try {const {data}=await orderAPI.mine(cursor);setOrders(prev=>cursor?[...prev,...data.orders]:data.orders);setNext(data.nextCursor||null);}
     catch (err) { showToast(err.response?.data?.message || 'Could not load orders', 'error'); }
     finally { setLoading(false); }
   };
@@ -48,7 +49,7 @@ export default function Orders() {
                 <div style={{ textAlign: 'right' }}>
                   <strong>{inr(order.totalAmount)}</strong>
                   <p style={{ color: COLORS[order.orderStatus] || 'var(--off-white)', fontWeight: 600 }}>{STATUS_LABEL[order.orderStatus]}</p>
-                  <small style={{ color: 'var(--text-muted)' }}>{order.paymentMethod === 'cod' ? (portfolioDemo ? 'Simulated COD' : order.paymentInfo?.status === 'paid' ? 'COD · paid' : 'Cash on delivery') : order.paymentInfo?.status === 'refunded' ? 'Refunded' : order.paymentInfo?.status === 'refund_pending' ? 'Refund in progress' : 'Paid online'}</small>
+                  <small style={{ color: 'var(--text-muted)' }}>{order.paymentMethod === 'cod' ? (portfolioDemo ? 'Simulated COD' : order.paymentInfo?.status === 'paid' ? 'COD · paid' : 'Cash on delivery') : order.paymentInfo?.status === 'refunded' ? 'Refunded' : order.paymentInfo?.status === 'refund_pending' ? 'Refund in progress' : order.paymentInfo?.status==='paid'?'Paid online':'Awaiting payment'}</small>
                 </div>
               </div>
               <div style={{ marginTop: '1rem', display: 'grid', gap: '0.6rem' }}>
@@ -67,6 +68,7 @@ export default function Orders() {
             </div>
           );
         })}
+        {next&&<button className="btn btn-outline" onClick={()=>load(next)}>Load older orders</button>}
       </div>
     </main>
   );

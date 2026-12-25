@@ -32,10 +32,10 @@ function mockModel(t, results, total) {
     chain.lean = async () => results[index] || [];
     return chain;
   });
-  const count = t.mock.method(Product, 'countDocuments', async () => {
+  const count = t.mock.method(Product, 'countDocuments', () => ({maxTimeMS:async()=>{
     assert.notEqual(total, undefined, 'cursor mode must not count documents');
     return total;
-  });
+  }}));
   return { calls, count };
 }
 
@@ -101,7 +101,7 @@ test('exact SKU lookup takes precedence and uses the SKU index', async (t) => {
   const first = await request(app).get('/api/products?pagination=cursor&search=rg-12&limit=1');
   assert.equal(first.status, 200, first.text);
   assert.equal(calls[0].query.sku, 'RG-12');
-  assert.deepEqual(calls[0].methods.hint, [{ sku: 1 }]);
+  assert.deepEqual(calls[0].methods.hint, ['sku_1']);
   const next = await request(app).get('/api/products').query({
     pagination: 'cursor', limit: 1, search: 'rg-12', cursor: first.body.pagination.nextCursor,
   });

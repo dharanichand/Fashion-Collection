@@ -11,7 +11,7 @@ function StockEditor({ product, onSaved }) {
   const save = async () => {
     const n = parseInt(val, 10);
     if (Number.isNaN(n) || n < 0 || n === product.stock) return setVal(product.stock);
-    try { await adminAPI.patchProduct(product._id, { stock: n }); onSaved({ ...product, stock: n }); showToast('Stock updated', 'success'); }
+    try { await adminAPI.patchProduct(product._id, { stock:n, expectedStock:product.stock }); onSaved({ ...product, stock: n }); showToast('Stock updated', 'success'); }
     catch (e) { showToast(errMsg(e), 'error'); setVal(product.stock); }
   };
   return <input className="adm-in adm-stock" type="number" min="0" value={val} onChange={(e) => setVal(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === 'Enter' && e.target.blur()} aria-label="Stock" />;
@@ -47,8 +47,8 @@ export default function AdminProducts() {
     catch (e) { showToast(errMsg(e), 'error'); }
   };
   const remove = async (p) => {
-    if (!window.confirm(`Delete "${p.name}" permanently? Old orders keep their record.`)) return;
-    try { await adminAPI.deleteProduct(p._id); showToast('Product deleted', 'success'); load(); }
+    if (!window.confirm(`Archive "${p.name}"? It will be hidden from the storefront.`)) return;
+    try { await adminAPI.deleteProduct(p._id); showToast('Product archived', 'success'); load(); }
     catch (e) { showToast(errMsg(e), 'error'); }
   };
 
@@ -80,7 +80,7 @@ export default function AdminProducts() {
               <div><div className="sub">Stock</div><StockEditor product={p} onSaved={replace} /></div>
               <button className={`adm-badge ${p.isActive ? 'ok' : 'warn'}`} onClick={() => toggle(p)} title="Click to show/hide">{p.isActive ? 'Visible' : 'Hidden'}</button>
               <Link to={`/admin/products/${p._id}`} className="btn btn-outline adm-sm">Edit</Link>
-              <button className="btn btn-outline adm-sm adm-danger" onClick={() => remove(p)}>Delete</button>
+              <button className="btn btn-outline adm-sm adm-danger" onClick={() => remove(p)}>Archive</button>
             </div>
           ))}
       </div>

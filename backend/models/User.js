@@ -52,6 +52,7 @@ const userSchema = new mongoose.Schema({
     ref: 'Product'
   }],
   demoExpiresAt: Date,
+  tokenVersion:{type:Number,default:0,select:true},
   createdAt: {
     type: Date,
     default: Date.now

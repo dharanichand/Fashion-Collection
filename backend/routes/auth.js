@@ -11,7 +11,9 @@ const { validate, z, phone, pincode } = require('../lib/validate');
 const router = express.Router();
 const googleClient = new OAuth2Client(config.googleClientId);
 
-const generateToken = (id) => jwt.sign({ id }, config.jwtSecret, { expiresIn: config.portfolioDemo ? '2h' : '30d' });
+const generateToken = user => jwt.sign({ id:user._id, v:user.tokenVersion || 0 }, config.jwtSecret, { expiresIn:'2h', algorithm:'HS256' });
+const cookieOptions={httpOnly:true,secure:config.isProd,sameSite:'strict',maxAge:2*60*60*1000,path:'/api'};
+function sessionToken(res,user) {const token=generateToken(user);res.cookie('fc_session',token,cookieOptions);return token;}
 const safeUser = (u) => ({
   id: u._id, name: u.name, email: u.email, phone: u.phone,
   role: u.role, avatar: u.avatar, authProvider: u.authProvider, address: u.address,
@@ -24,13 +26,13 @@ router.post('/demo', asyncHandler(async (req, res) => {
   const id = crypto.randomUUID();
   const demoExpiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000);
   const user = await User.create({ name: 'Demo Shopper', email: `demo-${id}@example.test`, password: crypto.randomBytes(32).toString('hex'), demoExpiresAt });
-  res.status(201).json({ success: true, token: generateToken(user._id), user: safeUser(user) });
+  res.status(201).json({ success: true, token: sessionToken(res,user), user: safeUser(user) });
 }));
 const blockDemo = (req, res, next) => config.portfolioDemo
   ? res.status(403).json({ success: false, message: 'Use a temporary demo session; real personal information is not collected.' }) : next();
 
 const email = z.string().trim().toLowerCase().email('Enter a valid email');
-const password = z.string().min(8, 'Password must be at least 8 characters').max(100);
+const password = z.string().min(8, 'Password must be at least 8 characters').max(100).refine(v=>Buffer.byteLength(v)<=72,'Password must be at most 72 UTF-8 bytes');
 
 router.post('/register', blockDemo, validate(z.object({
   name: z.string().trim().min(2, 'Enter your name').max(80),
@@ -42,7 +44,7 @@ router.post('/register', blockDemo, validate(z.object({
     return res.status(400).json({ success: false, message: 'Email already registered. Please log in.' });
   }
   const user = await User.create({ name, email, password, phone: phone || undefined, authProvider: 'local' });
-  res.status(201).json({ success: true, message: 'Account created', token: generateToken(user._id), user: safeUser(user) });
+  res.status(201).json({ success: true, message: 'Account created', token: sessionToken(res,user), user: safeUser(user) });
 }));
 
 router.post('/login', blockDemo, validate(z.object({ email, password: z.string().min(1).max(100) })),
@@ -51,7 +53,7 @@ router.post('/login', blockDemo, validate(z.object({ email, password: z.string()
     if (!user || !(await user.comparePassword(req.body.password))) {
       return res.status(401).json({ success: false, message: 'Invalid email or password' });
     }
-    res.json({ success: true, message: 'Login successful', token: generateToken(user._id), user: safeUser(user) });
+    res.json({ success: true, message: 'Login successful', token: sessionToken(res,user), user: safeUser(user) });
   }));
 
 router.post('/google', blockDemo, validate(z.object({ credential: z.string().min(10) })), asyncHandler(async (req, res) => {
@@ -71,16 +73,14 @@ router.post('/google', blockDemo, validate(z.object({ credential: z.string().min
   const mail = payload.email.toLowerCase();
   let user = await User.findOne({ email: mail });
   if (user) {
-    user.googleId = user.googleId || payload.sub;
-    user.avatar = user.avatar || payload.picture;
-    await user.save({ validateBeforeSave: false });
+    if (!user.googleId || user.googleId !== payload.sub) return res.status(409).json({success:false,message:'Sign in using the original account method. Contact support to link this Google account securely.'});
   } else {
     user = await User.create({
       name: payload.name || mail.split('@')[0], email: mail,
       googleId: payload.sub, avatar: payload.picture, authProvider: 'google',
     });
   }
-  res.json({ success: true, message: 'Google login successful', token: generateToken(user._id), user: safeUser(user) });
+  res.json({ success: true, message: 'Google login successful', token: sessionToken(res,user), user: safeUser(user) });
 }));
 
 router.get('/profile', protect, (req, res) => res.json({ success: true, user: safeUser(req.user) }));
@@ -108,9 +108,16 @@ router.put('/password', blockDemo, protect, validate(z.object({
     return res.status(400).json({ success: false, message: 'Current password is incorrect' });
   }
   user.password = req.body.newPassword;
+  user.tokenVersion=(user.tokenVersion||0)+1;
   if (user.authProvider === 'google') user.authProvider = 'local';
   await user.save();
-  res.json({ success: true, message: 'Password updated' });
+  res.clearCookie('fc_session',{...cookieOptions,maxAge:undefined});
+  res.json({ success: true, message: 'Password updated; please sign in again' });
 }));
 
+router.post('/logout', protect, asyncHandler(async(req,res)=>{
+  await User.updateOne({_id:req.user._id},{$inc:{tokenVersion:1}});
+  res.clearCookie('fc_session',{...cookieOptions,maxAge:undefined});
+  res.json({success:true});
+}));
 module.exports = router;

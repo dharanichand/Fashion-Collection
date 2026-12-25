@@ -18,8 +18,8 @@ module.exports = async function seedPortfolio() {
   const existing = await Product.countDocuments({ _id: { $nin: documents.map(({ _id }) => _id) } });
   if (existing) throw new Error('Portfolio database contains non-fixture products; refusing to publish.');
   await Promise.all([Product.init(), User.init(), Order.init()]);
-  await Product.bulkWrite(documents.map(({ _id, ...fixture }) => ({
-    updateOne: { filter: { _id }, update: { $setOnInsert: fixture }, upsert: true, timestamps: false },
+  await Product.bulkWrite(documents.map(({ _id, designSku, variantLabel, ...fixture }) => ({
+    updateOne: { filter: { _id }, update: { $setOnInsert: fixture, ...(designSku ? {$set:{designSku,variantLabel}} : {}) }, upsert: true, timestamps: false },
   })), { ordered: false });
   console.log('Portfolio fixtures ready:', documents.length);
 };

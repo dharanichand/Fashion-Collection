@@ -5,7 +5,7 @@ import { CATEGORIES } from '../../config/categories';
 import { useApp } from '../../context/AppContext';
 
 const EMPTY = {
-  name: '', sku: '', description: '', price: '', originalPrice: '', category: CATEGORIES[0]?.value || '',
+  name: '', sku: '', designSku:'',variantLabel:'',description: '', price: '', originalPrice: '', category: CATEGORIES[0]?.value || '',
   stock: 1, isActive: true, goldPolish: '', warranty: '', material: 'Rolled Gold', weight: '', dimensions: '',
   careInstructions: '', color: '', occasion: '', tags: '', featured: false, newArrival: false, bestseller: false,
   images: [],
@@ -23,13 +23,15 @@ export default function ProductForm() {
   const [uploading, setUploading] = useState(false);
   const [newUrl, setNewUrl] = useState('');
   const fileRef = useRef();
+  const originalStock = useRef();
 
   useEffect(() => {
     if (!editing) return;
     adminAPI.product(id).then(({ data }) => {
       const p = data.product;
+      originalStock.current = p.stock;
       setF({
-        ...EMPTY, ...p,
+        ...EMPTY, ...p,designSku:p.designSku||'',variantLabel:p.variantLabel||'',
         originalPrice: p.originalPrice ?? '', sku: p.sku || '', goldPolish: p.goldPolish || '', warranty: p.warranty || '',
         material: p.material || '', weight: p.weight || '', dimensions: p.dimensions || '', careInstructions: p.careInstructions || '',
         color: (p.color || []).join(', '), occasion: (p.occasion || []).join(', '), tags: (p.tags || []).join(', '),
@@ -52,6 +54,7 @@ export default function ProductForm() {
   const onFiles = async (e) => {
     const files = [...e.target.files];
     if (!files.length) return;
+    if(files.length>3||files.some(f=>f.size>4*1024*1024)){showToast('Upload up to three images, 4 MB each.', 'error');e.target.value='';return;}
     setUploading(true);
     try {
       const fd = new FormData();
@@ -67,7 +70,7 @@ export default function ProductForm() {
   const submit = async (e) => {
     e.preventDefault();
     const body = {
-      name: f.name, sku: f.sku, description: f.description,
+      name:f.name,sku:f.sku,designSku:f.designSku,variantLabel:f.variantLabel,description:f.description,
       price: Number(f.price), category: f.category, stock: Number(f.stock) || 0, isActive: f.isActive,
       material: f.material, goldPolish: f.goldPolish, warranty: f.warranty, weight: f.weight, dimensions: f.dimensions,
       careInstructions: f.careInstructions, color: toList(f.color), occasion: toList(f.occasion), tags: toList(f.tags),
@@ -77,7 +80,7 @@ export default function ProductForm() {
     if (f.originalPrice !== '' && f.originalPrice !== null) body.originalPrice = Number(f.originalPrice);
     setSaving(true);
     try {
-      if (editing) await adminAPI.updateProduct(id, body); else await adminAPI.createProduct(body);
+      if (editing) await adminAPI.updateProduct(id, {...body,expectedStock:originalStock.current}); else await adminAPI.createProduct(body);
       showToast(editing ? 'Product updated' : 'Product added', 'success');
       navigate('/admin/products');
     } catch (err) { showToast(errMsg(err, 'Could not save'), 'error'); }
@@ -95,7 +98,9 @@ export default function ProductForm() {
         <div className="full"><label>Name *</label><input className="adm-in" required minLength={2} {...bind('name')} /></div>
         <div><label>Category *</label>
           <select className="adm-sel" required {...bind('category')}>{CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</select></div>
-        <div><label>SKU / Design no.</label><input className="adm-in" {...bind('sku')} /></div>
+        <div><label>SKU / Design no. *</label><input className="adm-in" required {...bind('sku')} /></div>
+        <div><label>Design family SKU (optional)</label><input className="adm-in" {...bind('designSku')} /></div>
+        <div><label>Variant size or label (optional)</label><input className="adm-in" {...bind('variantLabel')} /></div>
         <div><label>Selling price (₹) *</label><input className="adm-in" type="number" min="1" required {...bind('price')} /></div>
         <div><label>Original price / MRP (₹)</label><input className="adm-in" type="number" min="0" {...bind('originalPrice')} /></div>
         <div><label>Stock *</label><input className="adm-in" type="number" min="0" required {...bind('stock')} /></div>

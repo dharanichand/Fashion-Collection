@@ -22,26 +22,20 @@ export default function ProductDetail() {
   const { store, shipping, portfolioDemo } = useStore();
 
   useEffect(() => {
-    const load = async () => {
-      setLoading(true);
-      try {
-        const res = await productsAPI.getOne(id);
-        setProduct(res.data.product);
-        setActiveImg(0); setQty(1); setActiveTab('description');
-        const rel = await productsAPI.getAll({ pagination: 'cursor', category: res.data.product.category, limit: 5 });
-        setRelated(rel.data.products?.filter(p => p._id !== id) || []);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    load();
+    const request=new AbortController();let alive=true;
+    setLoading(true);setProduct(null);setRelated([]);
+    productsAPI.getOne(id,{signal:request.signal}).then(({data})=>{
+      if(!alive)return;setProduct(data.product);setActiveImg(0);setQty(1);setActiveTab('description');setLoading(false);
+      return productsAPI.getAll({pagination:'cursor',category:data.product.category,limit:5},{signal:request.signal}).then(rel=>{
+        if(alive)setRelated(rel.data.products?.filter(p=>p._id!==id)||[]);
+      }).catch(()=>{});
+    }).catch(()=>{if(alive)setLoading(false);});
+    return ()=>{alive=false;request.abort();};
   }, [id]);
 
   const handleAddToCart = () => {
     const inCart = cart.find((i) => i._id === product._id)?.quantity || 0;
-    const room = product.stock - inCart;
+    const room = Math.min(10,product.stock) - inCart;
     if (room <= 0) return showToast(`You already have all ${product.stock} available in your cart`, 'info');
     addToCart(product, Math.min(qty, room));
   };
@@ -100,11 +94,11 @@ export default function ProductDetail() {
               />
               {images.length > 1 && (
                 <>
-                  <button onClick={() => setActiveImg(p => (p - 1 + images.length) % images.length)}
+                  <button aria-label="Previous image" onClick={() => setActiveImg(p => (p - 1 + images.length) % images.length)}
                     style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', background: 'rgba(10,10,10,0.7)', border: '1px solid var(--border)', borderRadius: '50%', width: '36px', height: '36px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--off-white)', cursor: 'pointer' }}>
                     <ChevronLeft size={18} />
                   </button>
-                  <button onClick={() => setActiveImg(p => (p + 1) % images.length)}
+                  <button aria-label="Next image" onClick={() => setActiveImg(p => (p + 1) % images.length)}
                     style={{ position: 'absolute', right: '1rem', top: '50%', transform: 'translateY(-50%)', background: 'rgba(10,10,10,0.7)', border: '1px solid var(--border)', borderRadius: '50%', width: '36px', height: '36px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--off-white)', cursor: 'pointer' }}>
                     <ChevronRight size={18} />
                   </button>
@@ -114,7 +108,7 @@ export default function ProductDetail() {
             {images.length > 1 && (
               <div style={{ display: 'flex', gap: '0.75rem', overflowX: 'auto' }}>
                 {images.map((img, i) => (
-                  <button key={i} onClick={() => setActiveImg(i)}
+                  <button key={i} aria-label={`Show image ${i+1}`} aria-pressed={i===activeImg} onClick={() => setActiveImg(i)}
                     style={{ width: '72px', height: '90px', flexShrink: 0, border: `2px solid ${i === activeImg ? 'var(--gold)' : 'transparent'}`, borderRadius: 'var(--radius)', overflow: 'hidden', cursor: 'pointer' }}>
                     <img src={img.url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                   </button>
@@ -135,6 +129,7 @@ export default function ProductDetail() {
             )}
 
             <h1 className="display-md" style={{ marginBottom: '0.5rem' }}>{product.name}</h1>
+            {product.variants?.length>1&&<div aria-label="Available variants"><p className="input-label">Size / variant</p><div style={{display:'flex',gap:'.5rem',flexWrap:'wrap'}}>{product.variants.map(v=><Link key={v._id} to={`/product/${v._id}`} aria-current={String(v._id)===String(product._id)?'page':undefined} className={`btn btn-outline${String(v._id)===String(product._id)?' active':''}`}>{v.variantLabel}{v.stock<=0?' · Sold out':''}</Link>)}</div></div>}
             <p style={{color:'var(--text-muted)', fontSize:'0.85rem', marginBottom:'0.8rem'}}>SKU: {product.sku || product._id}{portfolioDemo && ' · Illustrative image and sample product'}</p>
 
             <div className="price-tag" style={{ marginBottom: '1.5rem' }}>
@@ -206,9 +201,9 @@ export default function ProductDetail() {
             {/* Qty + Add to Cart */}
             <div className="pd-buy">
               <div style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--border)', borderRadius: 'var(--radius)', overflow: 'hidden' }}>
-                <button onClick={() => setQty(q => Math.max(1, q - 1))} style={{ padding: '0.7rem 1rem', color: 'var(--off-white)', fontSize: '1.1rem', background: 'transparent', border: 'none', cursor: 'pointer', borderRight: '1px solid var(--border)' }}>−</button>
+                <button aria-label="Decrease quantity" onClick={() => setQty(q => Math.max(1, q - 1))} style={{ padding: '0.7rem 1rem', color: 'var(--off-white)', fontSize: '1.1rem', background: 'transparent', border: 'none', cursor: 'pointer', borderRight: '1px solid var(--border)' }}>−</button>
                 <span style={{ padding: '0 1.25rem', minWidth: '48px', textAlign: 'center', fontSize: '0.95rem' }}>{qty}</span>
-                <button onClick={() => setQty(q => Math.min(product.stock, q + 1))} style={{ padding: '0.7rem 1rem', color: 'var(--off-white)', fontSize: '1.1rem', background: 'transparent', border: 'none', cursor: 'pointer', borderLeft: '1px solid var(--border)' }}>+</button>
+                <button aria-label="Increase quantity" onClick={() => setQty(q => Math.min(10,product.stock, q + 1))} style={{ padding: '0.7rem 1rem', color: 'var(--off-white)', fontSize: '1.1rem', background: 'transparent', border: 'none', cursor: 'pointer', borderLeft: '1px solid var(--border)' }}>+</button>
               </div>
               <button
                 className="btn btn-primary"
@@ -254,6 +249,7 @@ export default function ProductDetail() {
           {[['description', 'Description'], ['reviews', `Reviews (${product.reviews?.length || 0})`], ['care', 'Care Guide']].map(([tab, label]) => (
             <button
               key={tab}
+              aria-pressed={activeTab===tab}
               onClick={() => setActiveTab(tab)}
               style={{
                 padding: '0.75rem 0', border: 'none', background: 'none', cursor: 'pointer',
