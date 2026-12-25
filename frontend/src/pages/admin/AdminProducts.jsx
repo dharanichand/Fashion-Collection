@@ -11,7 +11,7 @@ function StockEditor({ product, onSaved }) {
   const save = async () => {
     const n = parseInt(val, 10);
     if (Number.isNaN(n) || n < 0 || n === product.stock) return setVal(product.stock);
-    try { await adminAPI.patchProduct(product._id, { stock:n, expectedStock:product.stock }); onSaved({ ...product, stock: n }); showToast('Stock updated', 'success'); }
+    try { const {data}=await adminAPI.patchProduct(product._id, { stock:n, expectedStock:product.stock,expectedRevision:product.revision||0 }); onSaved(data.product); showToast('Stock updated', 'success'); }
     catch (e) { showToast(errMsg(e), 'error'); setVal(product.stock); }
   };
   return <input className="adm-in adm-stock" type="number" min="0" value={val} onChange={(e) => setVal(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === 'Enter' && e.target.blur()} aria-label="Stock" />;
@@ -43,12 +43,12 @@ export default function AdminProducts() {
   const replace = (p) => setProducts((list) => list.map((x) => (x._id === p._id ? { ...x, ...p } : x)));
 
   const toggle = async (p) => {
-    try { await adminAPI.patchProduct(p._id, { isActive: !p.isActive }); replace({ ...p, isActive: !p.isActive }); showToast(p.isActive ? 'Hidden from store' : 'Now visible in store', 'success'); }
+    try { const {data}=await adminAPI.patchProduct(p._id, { isActive: !p.isActive,expectedRevision:p.revision||0 }); replace(data.product); showToast(p.isActive ? 'Hidden from store' : 'Now visible in store', 'success'); }
     catch (e) { showToast(errMsg(e), 'error'); }
   };
   const remove = async (p) => {
     if (!window.confirm(`Archive "${p.name}"? It will be hidden from the storefront.`)) return;
-    try { await adminAPI.deleteProduct(p._id); showToast('Product archived', 'success'); load(); }
+    try { await adminAPI.deleteProduct(p._id,p.revision||0); showToast('Product archived', 'success'); load(); }
     catch (e) { showToast(errMsg(e), 'error'); }
   };
 

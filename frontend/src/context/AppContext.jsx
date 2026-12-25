@@ -1,5 +1,5 @@
 import { authAPI } from '../api';
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 
 const AppContext = createContext();
 function savedUser(){try{return JSON.parse(sessionStorage.getItem('fc_user'));}catch{return null;}}
@@ -18,13 +18,34 @@ export const AppProvider = ({ children }) => {
   });
   const [cartOpen, setCartOpen] = useState(false);
   const [toasts, setToasts] = useState([]);
+  const identity=useRef(user), authSequence=useRef(0);
 
+  const applySession=useCallback(next=>{
+    const old=identity.current;
+    if(old?.id!==next?.id){
+      setCart(savedList('cart',next?.id));setWishlist(savedList('wishlist',next?.id));
+      sessionStorage.removeItem('fc_checkout_attempt');setCartOpen(false);
+    }
+    identity.current=next;setUser(next);
+    if(next)sessionStorage.setItem('fc_user',JSON.stringify(next));else sessionStorage.removeItem('fc_user');
+  },[]);
   useEffect(() => {
     localStorage.removeItem('fc_token');localStorage.removeItem('fc_user');
-    const expire = () => {setUser(null);setCart(savedList('cart'));setWishlist(savedList('wishlist'));};
-    window.addEventListener('fc-session-expired', expire);
-    return () => window.removeEventListener('fc-session-expired', expire);
-  }, []);
+    let mounted=true;
+    const sync=async()=>{const seq=++authSequence.current;try{
+      const {data}=await authAPI.getProfile();if(mounted&&seq===authSequence.current)applySession(data.user);
+    }catch(e){if(mounted&&seq===authSequence.current&&e.response?.status===401)applySession(null)}};
+    const expire=()=>{++authSequence.current;applySession(null)};
+    const storage=e=>{if(e.key==='fc_session_change')sync()};
+    const visible=()=>{if(!document.hidden)sync()};
+    window.addEventListener('fc-session-expired',expire);
+    window.addEventListener('fc-session-changed',sync);
+    window.addEventListener('storage',storage);
+    window.addEventListener('focus',sync);
+    document.addEventListener('visibilitychange',visible);
+    sync();
+    return()=>{mounted=false;window.removeEventListener('fc-session-expired',expire);window.removeEventListener('fc-session-changed',sync);window.removeEventListener('storage',storage);window.removeEventListener('focus',sync);document.removeEventListener('visibilitychange',visible)};
+  },[applySession]);
 
   useEffect(() => {
     localStorage.setItem('fc_cart_'+(user?.id||'guest'),JSON.stringify(cart));
@@ -41,20 +62,21 @@ export const AppProvider = ({ children }) => {
   }, []);
 
   const login = (data) => {
+    ++authSequence.current;sessionStorage.removeItem('fc_checkout_attempt');
     if(data.user.id!==user?.id){
       const owned=savedList('cart',data.user.id);const wishes=savedList('wishlist',data.user.id);
       if(!user){for(const item of cart){if(!owned.some(v=>v._id===item._id)) owned.push(item);}for(const item of wishlist){if(!wishes.some(v=>v._id===item._id))wishes.push(item);}}
       setCart(owned);setWishlist(wishes);localStorage.removeItem('fc_cart_guest');localStorage.removeItem('fc_wishlist_guest');
     }
-    setUser(data.user);
+    identity.current=data.user;setUser(data.user);
     localStorage.removeItem('fc_token');
-    sessionStorage.setItem('fc_user', JSON.stringify(data.user));
+    sessionStorage.setItem('fc_user', JSON.stringify(data.user));localStorage.setItem('fc_session_change',crypto.randomUUID());
   };
 
   const logout = async () => {
-    try { await authAPI.logout(); } catch { return showToast('Could not sign out. Try again.', 'error'); }
-    setUser(null);setCart(savedList('cart'));setWishlist(savedList('wishlist'));
-    localStorage.removeItem('fc_token');
+    try { await authAPI.logout(user?.id); } catch { return showToast('Could not sign out. Try again.', 'error'); }
+    ++authSequence.current;applySession(null);
+    localStorage.removeItem('fc_token');localStorage.setItem('fc_session_change',crypto.randomUUID());
     sessionStorage.removeItem('fc_user');
     showToast('Logged out successfully', 'info');
   };
@@ -112,7 +134,7 @@ export const AppProvider = ({ children }) => {
       wishlist, wishlistCount, isWishlisted, toggleWishlist, removeFromWishlist, clearWishlist,
       toasts, showToast
     }}>
-      {children}
+      <React.Fragment key={user?.id||'guest'}>{children}</React.Fragment>
     </AppContext.Provider>
   );
 };

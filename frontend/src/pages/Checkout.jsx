@@ -43,7 +43,7 @@ export default function Checkout() {
     let alive = true;
     setQuote(null); setQuoteError('');
     if (user && loaded && method && cart.length) {
-      orderAPI.quote({ items: cart.map(i => ({productId:i._id, quantity:i.quantity})), paymentMethod:method })
+      orderAPI.quote({ items: cart.map(i => ({productId:i._id, quantity:i.quantity})), paymentMethod:method },user.id)
         .then(({data}) => { if(alive) setQuote({...data, key:quoteKey}); })
         .catch(err => { if(alive) setQuoteError(err.response?.data?.message || 'Could not verify your order total.'); });
     }
@@ -59,6 +59,10 @@ export default function Checkout() {
   const update = (key, value) => setAddress((prev) => ({ ...prev, [key]: value }));
 
   const finish = (order) => {
+    let current;try{current=JSON.parse(sessionStorage.getItem('fc_user'))?.id}catch{}
+    if(current!==user?.id){showToast('Your account changed. Check the order history for the correct account.','error');return}
+    if(order.orderStatus==='cancelled'){attempt.current=null;sessionStorage.removeItem('fc_checkout_attempt');navigate(`/order-success/${order._id}`,{replace:true});return;}
+    if(order.paymentMethod==='razorpay'&&order.paymentInfo?.status!=='paid'){showToast('Payment status is not confirmed. Check My Orders before retrying.','info');return;}
     attempt.current=null;sessionStorage.removeItem('fc_checkout_attempt');
     clearCart();
     navigate(`/order-success/${order._id}`, { replace: true });
@@ -89,9 +93,9 @@ export default function Checkout() {
       if (!previous || previous.hash!==hash || previous.user!==user.id) previous={hash,user:user.id,key:crypto.randomUUID()};
       attempt.current=previous;sessionStorage.setItem('fc_checkout_attempt',JSON.stringify(previous));
       payload.checkoutKey=previous.key;
-      const { data } = await orderAPI.checkout(payload);
+      const { data } = await orderAPI.checkout(payload,user.id);
 
-      if (method === 'cod' || (data.order.paymentInfo?.status==='paid' && !data.razorpay)) return finish(data.order);
+      if (data.order.orderStatus==='cancelled'||method === 'cod' || (data.order.paymentInfo?.status==='paid' && !data.razorpay)) return finish(data.order);
       if (!data.razorpay) throw new Error('Order is no longer payable. Check your order history.');
 
       const ok = await loadRazorpay();
@@ -113,7 +117,7 @@ export default function Checkout() {
               razorpayOrderId: response.razorpay_order_id,
               razorpayPaymentId: response.razorpay_payment_id,
               razorpaySignature: response.razorpay_signature,
-            });
+            },user.id);
             finish(verify.data.order);
           } catch (err) {
             showToast(err.response?.data?.message || 'Payment received but confirmation failed. Please contact the store.', 'error');

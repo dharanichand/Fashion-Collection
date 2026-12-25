@@ -18,6 +18,11 @@ const protect = async (req, res, next) => {
     const user = await User.findById(decoded.id).select('-password');
     if (!user || (decoded.v || 0)!==(user.tokenVersion || 0) || (config.portfolioDemo && (!user.demoExpiresAt || user.demoExpiresAt <= new Date()))) return res.status(401).json({ success: false, message: 'Account not found' });
 
+    // The signed cookie (or explicit bearer) remains the sole authorizing identity.
+    // A stale browser tab must never act as a different account sharing its cookie.
+    if(!bearer && !(req.method==='GET'&&req.originalUrl.split('?')[0]==='/api/auth/profile') && req.get('X-FC-Account')!==String(user._id)){
+      return res.status(409).json({success:false,code:'ACCOUNT_CHANGED',message:'Your account changed in another tab. Review the current account and try again.'});
+    }
     req.user = user;
     next();
   } catch (error) {

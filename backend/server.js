@@ -54,6 +54,7 @@ app.use('/api/auth/register', limiter(60, 15, 'Too many sign-ups from this netwo
 app.use('/api/auth/demo', limiter(60, 20, 'Too many demo sessions from this network. Try again later.'));
 app.use('/api/orders/checkout', limiter(60, 30, 'Too many checkout attempts from this network. Try again later.'));
 
+app.use(['/api/auth','/api/orders','/api/admin'],(_req,res,next)=>{res.set('Cache-Control','no-store');next()});
 app.use('/api/config', require('./routes/config'));
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/products', require('./routes/products'));
@@ -85,7 +86,7 @@ app.use((err, req, res, next) => {
 
 const start = async () => {
   await connectDB();
-  if(!config.portfolioDemo)await require('./models/StockMovement').init();
+  await Promise.all([require('./models/User').init(),require('./models/Product').init(),require('./models/Order').init(),require('./models/StockMovement').init(),require('./models/PaymentEvent').init()]);
   // First run on a developer machine: load demo products so the shop is not empty.
   // (Never in production — add real products from /admin there.)
   if (config.portfolioDemo) {
@@ -101,9 +102,10 @@ const start = async () => {
     console.log(`\n✨ ${config.store.name} API on port ${config.port} (${config.isProd ? 'production' : 'development'})`);
     console.log(`   Online payments: ${config.razorpayEnabled ? 'ON' : 'OFF (add Razorpay keys)'} | COD: ${config.cod.enabled ? 'ON' : 'OFF'} | Image upload: ${config.cloudinaryEnabled ? 'ON' : 'OFF'}`);
   });
-  let stopping=false;
+  let stopping=false, reconciling=false;
+  const reconcileTimer=!config.portfolioDemo&&config.razorpayEnabled?setInterval(async()=>{if(stopping||reconciling)return;reconciling=true;try{await require('./lib/paymentEvents').reconcile()}catch(e){console.error('Payment reconciliation failed',e.name)}finally{reconciling=false}},30000):null;reconcileTimer?.unref();
   const stop=()=>{
-    if(stopping)return;stopping=true;
+    if(stopping)return;stopping=true;if(reconcileTimer)clearInterval(reconcileTimer);
     const force=setTimeout(()=>process.exit(1),10000);force.unref();
     server.close(async()=>{await mongoose.disconnect();clearTimeout(force);process.exit(0);});
   };

@@ -63,7 +63,7 @@ test('unknown api route returns JSON 404', async () => {
 
 test('webhook rejects unsigned requests', async () => {
   const res = await request(app).post('/api/payment/webhook').set('Content-Type', 'application/json').send('{}');
-  assert.ok([400, 503].includes(res.status));
+  assert.ok([400, 403, 503].includes(res.status));
 });
 
 const fakeProducts = (list) => { Product.find = async () => list; };
@@ -90,4 +90,10 @@ test('COD limit is enforced', async () => {
   fakeProducts([P(ID1, 6000, 5)]);
   await assert.rejects(priceCart([{ productId: ID1, quantity: 1 }], 'cod'), /Cash on Delivery is available only up to/);
   assert.ok((await priceCart([{ productId: ID1, quantity: 1 }], 'razorpay')).totalAmount === 6000);
+});
+
+test('provider deadline fails closed without hanging a worker',async()=>{
+ const {withProviderDeadline}=require('../lib/razorpay');
+ assert.equal(await withProviderDeadline(()=>Promise.resolve('fixture'),100), 'fixture');
+ await assert.rejects(withProviderDeadline(()=>new Promise(()=>{}),10),/deadline exceeded/);
 });

@@ -11,7 +11,8 @@ const productSchema = new mongoose.Schema({
   originalPrice: { type: Number, min: 0,max:10000000,validate:v=>v==null || Math.abs(v*100-Math.round(v*100))<1e-6 },
   category: { type: String, required: true, enum: categories.map((c) => c.value) },
   images: [{ url: { type: String, required: true }, alt: String }],
-  stock: { type: Number, default: 1, min: 0, validate:Number.isInteger },
+  stock: { type: Number, default: 1, min: 0, validate:Number.isSafeInteger },
+  revision:{type:Number,default:0},
   isActive: { type: Boolean, default: true },
 
   // Rolled-gold specific details

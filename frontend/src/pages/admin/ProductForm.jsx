@@ -23,13 +23,13 @@ export default function ProductForm() {
   const [uploading, setUploading] = useState(false);
   const [newUrl, setNewUrl] = useState('');
   const fileRef = useRef();
-  const originalStock = useRef();
+  const originalStock = useRef(), originalRevision=useRef(0);
 
   useEffect(() => {
     if (!editing) return;
     adminAPI.product(id).then(({ data }) => {
       const p = data.product;
-      originalStock.current = p.stock;
+      originalStock.current = p.stock;originalRevision.current=p.revision||0;
       setF({
         ...EMPTY, ...p,designSku:p.designSku||'',variantLabel:p.variantLabel||'',
         originalPrice: p.originalPrice ?? '', sku: p.sku || '', goldPolish: p.goldPolish || '', warranty: p.warranty || '',
@@ -45,7 +45,7 @@ export default function ProductForm() {
 
   const addUrl = () => {
     const u = newUrl.trim();
-    if (!/^https?:\/\//i.test(u)) return showToast('Paste a full image link starting with https://', 'error');
+    if (!u.startsWith('https://res.cloudinary.com/')) return showToast('Paste an HTTPS Cloudinary image link or upload the image.', 'error');
     set('images', [...f.images, { url: u, alt: f.name }]); setNewUrl('');
   };
   const removeImg = (i) => set('images', f.images.filter((_, x) => x !== i));
@@ -80,7 +80,7 @@ export default function ProductForm() {
     if (f.originalPrice !== '' && f.originalPrice !== null) body.originalPrice = Number(f.originalPrice);
     setSaving(true);
     try {
-      if (editing) await adminAPI.updateProduct(id, {...body,expectedStock:originalStock.current}); else await adminAPI.createProduct(body);
+      if (editing) await adminAPI.updateProduct(id, {...body,expectedStock:originalStock.current,expectedRevision:originalRevision.current}); else await adminAPI.createProduct(body);
       showToast(editing ? 'Product updated' : 'Product added', 'success');
       navigate('/admin/products');
     } catch (err) { showToast(errMsg(err, 'Could not save'), 'error'); }

@@ -104,7 +104,8 @@ router.put('/password', blockDemo, protect, validate(z.object({
   newPassword: password,
 })), asyncHandler(async (req, res) => {
   const user = await User.findById(req.user._id).select('+password');
-  if (user.password && !(await user.comparePassword(req.body.currentPassword || ''))) {
+  if (!user.password || user.authProvider==='google') return res.status(409).json({success:false,message:'Changing to local credentials requires fresh account verification. Continue signing in with Google.'});
+  if (!(await user.comparePassword(req.body.currentPassword || ''))) {
     return res.status(400).json({ success: false, message: 'Current password is incorrect' });
   }
   user.password = req.body.newPassword;

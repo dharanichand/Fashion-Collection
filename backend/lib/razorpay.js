@@ -11,4 +11,9 @@ const getRazorpay = () => {
 const razorpayErrorMessage = (e) =>
   e?.error?.description || e?.error?.reason || e?.message || 'Payment gateway error';
 
-module.exports = { getRazorpay, razorpayErrorMessage };
+async function withProviderDeadline(call,ms=15000){
+ let timer;
+ try{return await Promise.race([Promise.resolve().then(call),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Provider response deadline exceeded')),ms)})])}
+ finally{clearTimeout(timer)}
+}
+module.exports = { getRazorpay, razorpayErrorMessage, withProviderDeadline };

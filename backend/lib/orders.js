@@ -3,7 +3,7 @@ const Product = require('../models/Product');
 const Order = require('../models/Order');
 const StockMovement=require('../models/StockMovement');
 const { config } = require('../config/env');
-const { getRazorpay } = require('./razorpay');
+const { getRazorpay,withProviderDeadline } = require('./razorpay');
 
 class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -75,7 +75,7 @@ async function deductStock(items, session,context={reason:'checkout reservation'
   for (const it of items) {
     const res = await Product.updateOne(
       { _id: it.product, isActive: { $ne: false }, stock: { $gte: it.quantity } },
-      { $inc: { stock: -it.quantity } }, { session }
+      { $inc: { stock: -it.quantity,revision:1 } }, { session }
     );
     if (res.modifiedCount !== 1) throw new HttpError(409, 'An item just sold out. Please review your cart.');
     await recordMovement(it.product,-it.quantity,context,session);
@@ -85,7 +85,7 @@ async function deductStock(items, session,context={reason:'checkout reservation'
 async function restoreItems(items, session,context={reason:'cancellation'}) {
   if (!session) throw new Error('Inventory restoration requires a transaction');
   for (const it of items) {
-    const result = await Product.updateOne({ _id: it.product }, { $inc: { stock: it.quantity } }, { session });
+    const result = await Product.updateOne({ _id: it.product }, { $inc: { stock: it.quantity,revision:1 } }, { session });
     if (result.matchedCount !== 1) throw new HttpError(409, 'The order contains a missing inventory record; contact support.');
     await recordMovement(it.product,it.quantity,context,session);
   }
@@ -103,17 +103,17 @@ async function createOrderDoc(data, attempt = 0, session) {
   }
 }
 function customerOrder(order) {
-  const obj = order.toObject ? order.toObject() : {...order, paymentInfo:order.paymentInfo ? {...order.paymentInfo} : undefined};
-  delete obj.adminNotes; delete obj.checkoutKey; delete obj.checkoutFingerprint; delete obj.providerInit; delete obj.__v;
-  if (obj.paymentInfo) {
-    delete obj.paymentInfo.razorpaySignature; delete obj.paymentInfo.refundStartedAt;
-  }
-  return obj;
+ const o=order.toObject?order.toObject():order;
+ const allowed=['_id','orderNumber','shippingAddress','paymentMethod','subtotal','shippingCharge','codFee','totalAmount','orderStatus','courier','trackingNumber','notes','createdAt','updatedAt','cancelledAt','demoExpiresAt'];
+ const out=Object.fromEntries(allowed.filter(k=>o[k]!==undefined).map(k=>[k,o[k]]));
+ out.items=(o.items||[]).map(i=>Object.fromEntries(['_id','product','name','sku','price','quantity','image'].filter(k=>i[k]!==undefined).map(k=>[k,i[k]])));
+ out.paymentInfo={status:o.paymentInfo?.status,...(o.paymentInfo?.paidAt?{paidAt:o.paymentInfo.paidAt}:{})};
+ out.statusHistory=(o.statusHistory||[]).map(h=>({status:h.status,at:h.at}));
+ return out;
 }
-async function confirmCapturedPayment(order, paymentId) {
-  const rz = getRazorpay();
+async function confirmCapturedPayment(order, paymentId, rz=getRazorpay()) {
   if (!rz || !paymentId) throw new HttpError(503, 'Payment verification is unavailable');
-  const payment = await rz.payments.fetch(paymentId);
+  const payment = await withProviderDeadline(()=>rz.payments.fetch(paymentId));
   if (payment.id !== paymentId || payment.order_id !== order.paymentInfo.razorpayOrderId ||
       payment.status !== 'captured' || payment.currency !== 'INR' ||
       payment.amount !== Math.round(order.totalAmount * 100)) {
@@ -123,8 +123,7 @@ async function confirmCapturedPayment(order, paymentId) {
 }
 // Never repeat an ambiguous provider refund request automatically. A manual
 // reconciliation is required if the request failed after being transmitted.
-async function startRefund(order) {
-  const rz = getRazorpay();
+async function startRefund(order, rz=getRazorpay()) {
   if (!rz) return order;
   const claim = await Order.findOneAndUpdate({ _id: order._id,
     'paymentInfo.status': 'refund_pending', 'paymentInfo.refundStartedAt': { $exists: false },
@@ -132,26 +131,26 @@ async function startRefund(order) {
     { $set: { 'paymentInfo.refundStartedAt': new Date() } }, { new: true });
   if (!claim) return Order.findById(order._id);
   try {
-    const refund = await rz.payments.refund(claim.paymentInfo.razorpayPaymentId, {
+    const refund = await withProviderDeadline(()=>rz.payments.refund(claim.paymentInfo.razorpayPaymentId, {
       amount: Math.round(claim.totalAmount * 100), notes: { order: claim.orderNumber },
       receipt: claim.orderNumber
-    });
+    }));
     await Order.updateOne({ _id: claim._id, 'paymentInfo.status': 'refund_pending' }, {
       $set: { 'paymentInfo.refundId': refund.id,
         ...(refund.status === 'processed' ? { 'paymentInfo.status': 'refunded' } : {}) }
     });
   } catch (e) {
     console.error('Refund needs reconciliation', claim.orderNumber, e.name);
-    await Order.updateOne({ _id: claim._id }, { $set: { adminNotes: 'Refund request outcome uncertain. Reconcile in payment-provider dashboard before retrying.' } });
+    await Order.updateOne({ _id: claim._id,'paymentInfo.status':'refund_pending' }, { $set: { adminNotes: 'Refund request outcome uncertain. Reconcile in payment-provider dashboard before retrying.' } });
   }
   return Order.findById(order._id);
 }
-async function finalizePaidOrder(order, { paymentId, signature } = {}) {
-  await confirmCapturedPayment(order, paymentId);
+async function finalizePaidOrder(order, { paymentId, signature, provider } = {}) {
+  await confirmCapturedPayment(order, paymentId,provider);
   const done = await transaction(async session => {
     const current = await Order.findById(order._id).session(session);
     if (!current) throw new HttpError(404, 'Order not found');
-    if (['paid','refund_pending','refunded'].includes(current.paymentInfo.status)) return current;
+    if (['paid','refund_pending','refunded'].includes(current.paymentInfo.status)) {if(current.paymentInfo.razorpayPaymentId!==paymentId)throw new HttpError(409,'Different captured payment requires manual reconciliation');return current;}
     current.paymentInfo.razorpayPaymentId = paymentId;
     current.paymentInfo.razorpaySignature = signature;
     current.paymentInfo.paidAt = new Date();
@@ -167,7 +166,7 @@ async function finalizePaidOrder(order, { paymentId, signature } = {}) {
     await current.save({ session });
     return current;
   });
-  return done.paymentInfo.status === 'refund_pending' ? startRefund(done) : done;
+  return done.paymentInfo.status === 'refund_pending' ? startRefund(done,provider) : done;
 }
 async function cancelOrder(order, { reason, by }) {
   if (config.portfolioDemo) {

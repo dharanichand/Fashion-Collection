@@ -10,7 +10,7 @@ export const adminAPI = {
   createProduct: (data) => API.post('/admin/products', data),
   updateProduct: (id, data) => API.put(`/admin/products/${id}`, data),
   patchProduct: (id, data) => API.patch(`/admin/products/${id}`, data),
-  deleteProduct: (id) => API.delete(`/admin/products/${id}`),
+  deleteProduct: (id,expectedRevision) => API.delete(`/admin/products/${id}`,{params:{expectedRevision}}),
   upload: (formData) => API.post('/admin/upload', formData, { headers: { 'Content-Type': 'multipart/form-data' } }),
 };
 

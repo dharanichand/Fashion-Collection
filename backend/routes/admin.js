@@ -95,7 +95,7 @@ router.patch('/orders/:id', validate(z.object({
     if (!current) throw new HttpError(404,'Order not found');
     if (markCodPaid) {
       if (current.paymentMethod !== 'cod' || current.orderStatus !== 'shipped') throw new HttpError(409,'COD cash must be collected on delivery.');
-      current.paymentInfo.status='paid'; current.paymentInfo.paidAt = new Date();
+      if(current.paymentInfo.status!=='paid'){current.paymentInfo.status='paid'; current.paymentInfo.paidAt = new Date();}
     }
     if (orderStatus && orderStatus !== current.orderStatus) {
       if (!allowed[current.orderStatus].includes(orderStatus)) throw new HttpError(409,'Invalid order transition');
@@ -114,6 +114,11 @@ router.patch('/orders/:id', validate(z.object({
 }));
 
 /* ---------- Products ---------- */
+const revisionFilter=n=>n===0?{$or:[{revision:0},{revision:{$exists:false}}]}:{revision:n};
+const productImageUrl=z.string().max(2048).refine(value=>{
+  if(/^\/(?:atelier|catalogue|campaign)-[a-z0-9-]+\.webp$/.test(value))return true;
+  try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&u.hostname==='res.cloudinary.com'}catch{return false}
+},'Use a catalogue fixture or an HTTPS Cloudinary image');
 const productSchema = z.object({
   name: z.string().trim().min(2).max(140),
   sku: z.string().trim().min(1).max(40).transform(v=>v.toUpperCase()),
@@ -123,9 +128,9 @@ const productSchema = z.object({
   price: z.coerce.number().min(1).max(10000000).refine(v=>Math.abs(v*100-Math.round(v*100))<1e-6,'Use at most two decimal places'),
   originalPrice: z.coerce.number().min(0).max(10000000).refine(v=>Math.abs(v*100-Math.round(v*100))<1e-6,'Use at most two decimal places').optional().nullable(),
   category: z.enum(categories.map((c) => c.value)),
-  images: z.array(z.object({ url: z.string().url(), alt: z.string().max(140).optional() })).max(8).default([]),
+  images: z.array(z.object({ url: productImageUrl, alt: z.string().max(140).optional() })).max(8).default([]),
   stock: z.coerce.number().int().min(0).default(1),
-  expectedStock: z.coerce.number().int().min(0).optional(),
+  expectedStock: z.coerce.number().int().min(0).optional(),expectedRevision:z.number().int().nonnegative().optional(),
   isActive: z.boolean().default(true),
   material: z.string().trim().max(120).optional(),
   goldPolish: z.string().trim().max(120).optional(),
@@ -168,36 +173,38 @@ router.get('/products/:id', asyncHandler(async (req, res) => {
 }));
 
 router.post('/products', validate(productSchema), asyncHandler(async (req, res) => {
-  const { expectedStock, ...input } = req.body;
+  const { expectedStock,expectedRevision, ...input } = req.body;
   const product=await transaction(async session=>{const [created]=await Product.create([input],{session});await recordMovement(created._id,created.stock,{actor:req.user._id,reason:'initial inventory'},session);return created;});
   res.status(201).json({ success: true, product });
 }));
 
 router.put('/products/:id', validate(productSchema), asyncHandler(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'Product not found');
-  const { expectedStock, ...input } = req.body;
+  const { expectedStock,expectedRevision, ...input } = req.body;
+  if(expectedRevision===undefined)throw new HttpError(400,'Refresh the product before editing.');
   if (expectedStock === undefined) throw new HttpError(400,'Refresh the product before editing stock.');
-  const product=await transaction(async session=>{const updated=await Product.findOneAndUpdate({_id:req.params.id,stock:expectedStock},{$set:input},{new:true,runValidators:true,session});if(!updated)throw new HttpError(409,'Product or stock changed; refresh and try again.');await recordMovement(updated._id,updated.stock-expectedStock,{actor:req.user._id,reason:'admin stock adjustment'},session);return updated;});
+  const product=await transaction(async session=>{const updated=await Product.findOneAndUpdate({_id:req.params.id,stock:expectedStock,...revisionFilter(expectedRevision)},{$set:input,$inc:{revision:1}},{new:true,runValidators:true,session});if(!updated)throw new HttpError(409,'Product or stock changed; refresh and try again.');await recordMovement(updated._id,updated.stock-expectedStock,{actor:req.user._id,reason:'admin stock adjustment'},session);return updated;});
   res.json({ success: true, product });
 }));
 
 // Quick toggles from the product table (stock, hide/show)
 router.patch('/products/:id', validate(z.object({
-  expectedStock: z.coerce.number().int().min(0).optional(),
+  expectedStock: z.coerce.number().int().min(0).optional(),expectedRevision:z.number().int().nonnegative(),
   stock: z.coerce.number().int().min(0).optional(), isActive: z.boolean().optional(),
   price: z.coerce.number().min(1).max(10000000).refine(v=>Math.abs(v*100-Math.round(v*100))<1e-6,'Use at most two decimal places').optional(),
 })), asyncHandler(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'Product not found');
-  const { expectedStock, ...input } = req.body;
+  const { expectedStock,expectedRevision, ...input } = req.body;
   if (input.stock !== undefined && expectedStock === undefined) throw new HttpError(400,'Refresh product before adjusting stock.');
-  const product=await transaction(async session=>{const updated=await Product.findOneAndUpdate({_id:req.params.id,...(input.stock!==undefined?{stock:expectedStock}:{})},{$set:input},{new:true,runValidators:true,session});if(!updated)throw new HttpError(409,'Product or stock changed; refresh and try again.');if(input.stock!==undefined)await recordMovement(updated._id,updated.stock-expectedStock,{actor:req.user._id,reason:'admin stock adjustment'},session);return updated;});
+  const product=await transaction(async session=>{const updated=await Product.findOneAndUpdate({_id:req.params.id,...revisionFilter(expectedRevision),...(input.stock!==undefined?{stock:expectedStock}:{})},{$set:input,$inc:{revision:1}},{new:true,runValidators:true,session});if(!updated)throw new HttpError(409,'Product or stock changed; refresh and try again.');if(input.stock!==undefined)await recordMovement(updated._id,updated.stock-expectedStock,{actor:req.user._id,reason:'admin stock adjustment'},session);return updated;});
   res.json({ success: true, product });
 }));
 
 router.delete('/products/:id', asyncHandler(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'Product not found');
-  const product = await Product.findByIdAndUpdate(req.params.id,{$set:{isActive:false}});
-  if(!product) throw new HttpError(404,'Product not found');
+  const rev=Number(req.query.expectedRevision);if(req.query.expectedRevision===undefined||!Number.isSafeInteger(rev)||rev<0)throw new HttpError(400,'Refresh product before archiving.');
+  const product = await Product.findOneAndUpdate({_id:req.params.id,...revisionFilter(rev)},{$set:{isActive:false},$inc:{revision:1}});
+  if(!product) throw new HttpError(409,'Product changed or was removed; refresh before archiving.');
   res.json({ success:true,message:'Product archived (inventory history retained)' });
 }));
 

@@ -6,7 +6,7 @@ const { protect } = require('../middleware/auth');
 const { config } = require('../config/env');
 const asyncHandler = require('../lib/asyncHandler');
 const { validate, z, phone, pincode } = require('../lib/validate');
-const { getRazorpay, razorpayErrorMessage } = require('../lib/razorpay');
+const { getRazorpay, razorpayErrorMessage,withProviderDeadline } = require('../lib/razorpay');
 const { HttpError, priceCart, deductStock, createOrderDoc, finalizePaidOrder, cancelOrder, transaction, customerOrder } = require('../lib/orders');
 
 const router = express.Router();
@@ -54,8 +54,8 @@ router.post('/checkout', validate(checkoutSchema), asyncHandler(async (req, res)
   const reply = (order, status = 200) => {
     if (order.checkoutFingerprint && order.checkoutFingerprint !== fingerprint) throw new HttpError(409, 'Checkout key was already used for a different cart.');
     if (paymentMethod === 'razorpay') {
-      if (order.providerInit !== 'ready' || !order.paymentInfo.razorpayOrderId) throw new HttpError(409, 'Payment setup is awaiting reconciliation; contact the store before retrying.');
       if (['paid','refunded','refund_pending'].includes(order.paymentInfo.status) || order.orderStatus === 'cancelled') return res.status(status).json({ success:true, order:customerOrder(order) });
+      if (order.providerInit !== 'ready' || !order.paymentInfo.razorpayOrderId) throw new HttpError(409, 'Payment setup is awaiting reconciliation; contact the store before retrying.');
       return res.status(status).json({ success:true, order:customerOrder(order), razorpay: {
         keyId:config.razorpay.keyId, orderId:order.paymentInfo.razorpayOrderId,
         amount:Math.round(order.totalAmount * 100), currency:'INR' } });
@@ -95,9 +95,9 @@ router.post('/checkout', validate(checkoutSchema), asyncHandler(async (req, res)
   }
   if (paymentMethod === 'razorpay') {
     try {
-      const providerOrder = await rz.orders.create({ amount:Math.round(order.totalAmount * 100),
+      const providerOrder = await withProviderDeadline(()=>rz.orders.create({ amount:Math.round(order.totalAmount * 100),
         currency:'INR', receipt:order.orderNumber,
-        notes:{ localOrderId:String(order._id) } });
+        notes:{ localOrderId:String(order._id) } }));
       order = await Order.findOneAndUpdate({ _id:order._id, providerInit:'creating' }, {
         $set:{providerInit:'ready','paymentInfo.razorpayOrderId':providerOrder.id}
       }, {new:true});

@@ -15,7 +15,7 @@ export default function Orders() {
   const [next,setNext]=useState(null);
 
   const load = async (cursor) => {
-    try {const {data}=await orderAPI.mine(cursor);setOrders(prev=>cursor?[...prev,...data.orders]:data.orders);setNext(data.nextCursor||null);}
+    try {const {data}=await orderAPI.mine(cursor,user.id);setOrders(prev=>cursor?[...prev,...data.orders]:data.orders);setNext(data.nextCursor||null);}
     catch (err) { showToast(err.response?.data?.message || 'Could not load orders', 'error'); }
     finally { setLoading(false); }
   };
@@ -25,8 +25,8 @@ export default function Orders() {
     const reason = portfolioDemo ? (window.confirm('Cancel this sample order?') ? 'Demo cancellation' : null) : window.prompt('Why are you cancelling? (optional)', '');
     if (reason === null) return;
     try {
-      await orderAPI.cancel(order._id, reason || undefined);
-      showToast(order.paymentMethod === 'razorpay' ? 'Order cancelled. Your refund has been started.' : 'Order cancelled.', 'success');
+      const {data}=await orderAPI.cancel(order._id,reason||undefined,user.id);
+      const status=data.order.paymentInfo?.status;showToast(status==='refunded'?'Order cancelled; refund recorded by the provider.':status==='refund_pending'?'Order cancelled; refund requires confirmation. Check My Orders.':'Order cancelled.','success');
       load();
     } catch (err) { showToast(err.response?.data?.message || 'Could not cancel', 'error'); }
   };
@@ -49,7 +49,7 @@ export default function Orders() {
                 <div style={{ textAlign: 'right' }}>
                   <strong>{inr(order.totalAmount)}</strong>
                   <p style={{ color: COLORS[order.orderStatus] || 'var(--off-white)', fontWeight: 600 }}>{STATUS_LABEL[order.orderStatus]}</p>
-                  <small style={{ color: 'var(--text-muted)' }}>{order.paymentMethod === 'cod' ? (portfolioDemo ? 'Simulated COD' : order.paymentInfo?.status === 'paid' ? 'COD · paid' : 'Cash on delivery') : order.paymentInfo?.status === 'refunded' ? 'Refunded' : order.paymentInfo?.status === 'refund_pending' ? 'Refund in progress' : order.paymentInfo?.status==='paid'?'Paid online':'Awaiting payment'}</small>
+                  <small style={{ color: 'var(--text-muted)' }}>{order.paymentMethod === 'cod' ? (portfolioDemo ? 'Simulated COD' : order.paymentInfo?.status === 'paid' ? 'COD · paid' : 'Cash on delivery') : order.paymentInfo?.status === 'refunded' ? 'Refunded' : order.paymentInfo?.status === 'refund_pending' ? 'Refund awaiting confirmation' : order.paymentInfo?.status==='paid'?'Paid online':'Awaiting payment'}</small>
                 </div>
               </div>
               <div style={{ marginTop: '1rem', display: 'grid', gap: '0.6rem' }}>

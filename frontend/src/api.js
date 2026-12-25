@@ -5,18 +5,25 @@ const API = axios.create({
   withCredentials: true
 });
 
+API.interceptors.request.use(config=>{
+  if(!config.headers['X-FC-Account']){
+    try{const id=JSON.parse(sessionStorage.getItem('fc_user'))?.id;if(id)config.headers['X-FC-Account']=id;}catch{}
+  }
+  return config;
+});
 API.interceptors.response.use(res=>res,err=>{
   if (err.response?.status===401 && !/\/auth\/(?:login|register|google|demo)$/.test(err.config?.url||'')) {
     sessionStorage.removeItem('fc_user');
     window.dispatchEvent(new Event('fc-session-expired'));
   }
+  if(err.response?.data?.code==='ACCOUNT_CHANGED')window.dispatchEvent(new Event('fc-session-changed'));
   return Promise.reject(err);
 });
 
 // Auth
 export const authAPI = {
   demo: () => API.post('/auth/demo', {}),
-  logout:()=>API.post('/auth/logout',{}),
+  logout:(account)=>API.post('/auth/logout',{},account?{headers:{'X-FC-Account':account}}:{}),
   register: (data) => API.post('/auth/register', data),
   login: (data) => API.post('/auth/login', data),
   google: (credential) => API.post('/auth/google', { credential }),
@@ -34,12 +41,12 @@ export const productsAPI = {
 
 // Orders
 export const orderAPI = {
-  quote: (data) => API.post('/orders/quote', data),
-  checkout: (data) => API.post('/orders/checkout', data),
-  verifyPayment: (data) => API.post('/orders/verify', data),
-  mine: (before) => API.get('/orders/mine',{params:{before}}),
+  quote: (data,account) => API.post('/orders/quote', data,{headers:{'X-FC-Account':account}}),
+  checkout: (data,account) => API.post('/orders/checkout', data,{headers:{'X-FC-Account':account}}),
+  verifyPayment: (data,account) => API.post('/orders/verify', data,{headers:{'X-FC-Account':account}}),
+  mine: (before,account) => API.get('/orders/mine',{params:{before},headers:{'X-FC-Account':account}}),
   get: (id) => API.get(`/orders/${id}`),
-  cancel: (id, reason) => API.post(`/orders/${id}/cancel`, { reason }),
+  cancel: (id, reason,account) => API.post(`/orders/${id}/cancel`, { reason },{headers:{'X-FC-Account':account}}),
 };
 
 export default API;

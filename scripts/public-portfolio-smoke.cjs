@@ -55,13 +55,13 @@ async function request(path,{data,token,status=200,method=data?'POST':'GET'}={})
  const quote=await request('/api/orders/quote',{data:{items,paymentMethod:'cod'},token:a.token});
  const order=(await request('/api/orders/checkout',{data:{items,paymentMethod:'cod',shippingAddress:{name:'Fictional attempt',phone:'0000000000'},notes:'Fictional free-text attempt'},token:a.token,status:201})).order;
  assert.equal(order.subtotal,product.price);assert.equal(order.totalAmount,quote.totalAmount);
- assert.equal(order.shippingAddress.name,'Demo Shopper'); assert.equal(order.notes,undefined);assert.equal(order.stockDeducted,false);
+ assert.equal(order.shippingAddress.name,'Demo Shopper'); assert.equal(order.notes,undefined);assert.equal(order.stockDeducted,undefined);
  assert(new Date(order.demoExpiresAt)>new Date()); assert((await request('/api/orders/mine',{token:a.token})).orders.some(o=>o._id===order._id));
  assert.equal((await request('/api/orders/mine',{token:b.token})).orders.length,0);
  await request('/api/orders/'+order._id,{token:b.token,status:404});
  await request('/api/orders/'+order._id+'/cancel',{token:b.token,data:{},status:404});
  const cancelled=(await request('/api/orders/'+order._id+'/cancel',{token:a.token,data:{reason:'Fictional text intentionally ignored'}})).order;
- assert.equal(cancelled.orderStatus,'cancelled'); assert.equal(cancelled.cancelReason,'Demo cancellation');
+ assert.equal(cancelled.orderStatus,'cancelled'); assert.equal(cancelled.cancelReason,undefined);
  const finalStock=(await request('/api/products/'+product._id)).product.stock; assert.equal(finalStock,product.stock);
  console.log(JSON.stringify({result:'PASS',origin:origin.origin,products:all.length,localImages:imagePaths.size,categories:cfg.categories.length,checks:['health','private scoped guest sessions','all images HTTP 200','cursor continuation no duplicates','all categories populated','SKU search','price sort','out-of-stock','no real-account registration','unauthorized admin 401/403','real profile/review disabled','no real payment checkout','server-calculated prices','PII fields stripped','order history','cross-account read/cancel denied','cancellation','shared demo stock stable']}));
 })().catch(e=>{console.error(e);process.exitCode=1});
