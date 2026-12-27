@@ -70,10 +70,14 @@ test('namespace preflight uses only marker and collection metadata, rejects exis
       return {toArray:async()=>collections};
     }
   };
-  await assert.rejects(initializePortfolioNamespace(db,config),{name:'PortfolioNamespaceError'});
+  let stages=[];
+  await assert.rejects(initializePortfolioNamespace(db,config,stage=>stages.push(stage)),{name:'PortfolioNamespaceError'});
+  assert.deepEqual(stages,['namespace-marker-read','namespace-collection-list','namespace-marker-reread']);
   assert.equal(writes,0);
   collections=[];
-  await initializePortfolioNamespace(db,config);
+  stages=[];
+  await initializePortfolioNamespace(db,config,stage=>stages.push(stage));
+  assert.deepEqual(stages,['namespace-marker-read','namespace-collection-list','namespace-marker-write']);
   assert.equal(writes,1);
   assert.equal(marker.namespace,name);
   await assertInitializedPortfolioNamespace(db,config);

@@ -35,21 +35,27 @@ async function hasRecognizedMarker(db, config) {
   return true;
 }
 
-async function initializePortfolioNamespace(db, config) {
+async function initializePortfolioNamespace(db, config, markStage = () => {}) {
+  markStage('namespace-marker-read');
   if (await hasRecognizedMarker(db, config)) return;
   // A first release MUST be an empty namespace: no pre-created collections.
   // Inspect metadata only; even empty unclassified collections are refused.
+  markStage('namespace-collection-list');
   const collections = await db.listCollections({}, { nameOnly: true }).toArray();
   if (collections.length) {
     // A concurrent, legitimate first startup may just have inserted the marker.
+    markStage('namespace-marker-reread');
     if (await hasRecognizedMarker(db, config)) return;
     throw new PortfolioNamespaceError();
   }
+  markStage('namespace-marker-write');
   try {
     await db.collection(markerCollection).insertOne(expectedMarker(config));
   } catch (error) {
     // Two legitimate instances racing first startup converge on one marker.
-    if (error.code !== 11000 || !(await hasRecognizedMarker(db, config))) throw error;
+    if (error.code !== 11000) throw error;
+    markStage('namespace-marker-reread');
+    if (!(await hasRecognizedMarker(db, config))) throw error;
   }
 }
 

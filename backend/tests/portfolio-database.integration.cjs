@@ -50,6 +50,19 @@ test('production portfolio starts with only its scoped readWrite role and never 
         JWT_SECRET:randomBytes(32).toString('hex')},stdio:['ignore','pipe','pipe']});
     child.stdout.on('data',data=>logs+=data);child.stderr.on('data',data=>logs+=data);
   }
+  async function expectRefusal(namespace, username, pwd, pattern) {
+    launch(namespace,username,pwd);
+    let refusedTimer;
+    const [refusedCode]=await Promise.race([once(child,'exit'),new Promise((_,reject)=>{
+      refusedTimer=setTimeout(()=>{child.kill('SIGTERM');reject(Error('database was not promptly refused'));},30000);
+    })]).finally(()=>clearTimeout(refusedTimer));
+    assert.equal(refusedCode,1,logs);
+    assert.match(logs,pattern);
+    assert.doesNotMatch(logs,/Portfolio fixtures ready|MongoDB connected|API on port|mongodb(?:\+srv)?:\/\//);
+    assert(!logs.includes(pwd),'database password must not be logged');
+    assert(!logs.includes(username),'database username must not be logged');
+    assert(!logs.includes(namespace),'database namespace must not be logged');
+  }
   async function start() {
     launch(current,scopedUser,appPassword);
     for(let i=0;i<200;i++){
@@ -83,14 +96,11 @@ test('production portfolio starts with only its scoped readWrite role and never 
     await dirtyUsers.insertOne({marker:'unclassified synthetic fixture only'});
     const beforeDirtyUsers=await dirtyUsers.find({}).toArray();
     const beforeDirtyCollections=await dirtyDb.listCollections().toArray();
-    launch(dirty,dirtyUser,dirtyPassword);
-    let refusedTimer;
-    const [refusedCode]=await Promise.race([once(child,'exit'),new Promise((_,reject)=>{
-      refusedTimer=setTimeout(()=>{child.kill('SIGTERM');reject(Error('unclassified database was not promptly refused'));},30000);
-    })]).finally(()=>clearTimeout(refusedTimer));
-    assert.equal(refusedCode,1,logs);
-    assert.match(logs,/PortfolioNamespaceError/);
-    assert.doesNotMatch(logs,/Portfolio fixtures ready|MongoDB connected|API on port/);
+    await expectRefusal(dirty,dirtyUser,dirtyPassword,/MongoDB connection error: stage=namespace-marker-reread PortfolioNamespaceError/);
+    // Wrong credentials fail at raw authentication. Valid credentials for an
+    // unrelated namespace connect successfully but cannot read the marker.
+    await expectRefusal(current,scopedUser,password(),/MongoDB connection error: stage=raw-client-connect MongoServerError 18 category=authentication/);
+    await expectRefusal(current,dirtyUser,dirtyPassword,/MongoDB connection error: stage=namespace-marker-read MongoServerError 13 category=authorization/);
     assert.deepEqual(await dirtyUsers.find({}).toArray(),beforeDirtyUsers);
     assert.deepEqual(await dirtyDb.listCollections().toArray(),beforeDirtyCollections);
     assert.equal((await client.db(current).listCollections().toArray()).length,0);
