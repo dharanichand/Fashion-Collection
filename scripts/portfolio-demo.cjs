@@ -59,6 +59,9 @@ async function main() {
   // dotenv loads from cwd. Sandbox the demo outside any project .env.
   process.chdir(fs.mkdtempSync(path.join(os.tmpdir(), 'fashion-portfolio-')));
   process.env.NODE_ENV = 'production';
+  // This loopback-only benchmark intentionally tests private-store APIs.
+  process.env.PORTFOLIO_DEMO = 'false';
+  delete process.env.PORTFOLIO_DB_NAME;
   process.env.COD_ENABLED = 'true';
   process.env.COD_MAX_AMOUNT = '10000';
   process.env.CLIENT_URL = 'http://127.0.0.1:' + port;

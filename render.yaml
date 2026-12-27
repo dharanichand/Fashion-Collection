@@ -16,6 +16,9 @@ services:
         value: "22"
       - key: PORTFOLIO_DEMO
         value: "true"
+      # Deliberately supplied on release; never use the legacy demo name.
+      - key: PORTFOLIO_DB_NAME
+        sync: false
       - key: JWT_SECRET
         generateValue: true
       - key: MONGODB_URI

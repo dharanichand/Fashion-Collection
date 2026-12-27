@@ -5,11 +5,15 @@ const User = require('../models/User');
 const Order = require('../models/Order');
 const samples = require('../data/sampleProducts');
 const { config } = require('../config/env');
+const { assertPortfolioDatabase } = require('../config/portfolioDatabase');
+const { assertInitializedPortfolioNamespace } = require('../config/portfolioNamespace');
 
 module.exports = async function seedPortfolio() {
+  assertPortfolioDatabase(config);
   if (!config.portfolioDemo || mongoose.connection.name !== config.portfolioDb) {
     throw new Error('Portfolio seed refused an unexpected database.');
   }
+  await assertInitializedPortfolioNamespace(mongoose.connection.db, config);
   // Stable fixture IDs make the operation idempotent across restarts and deployment overlap.
   const documents = samples.map(sample => ({
     ...sample, _id: new mongoose.Types.ObjectId(createHash('sha256').update('fashion-portfolio-v1:' + sample.sku).digest('hex').slice(0, 24)),

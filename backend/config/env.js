@@ -1,15 +1,18 @@
 require('dotenv').config();
+const { portfolioDatabaseProblems } = require('./portfolioDatabase');
 
 const isProd = process.env.NODE_ENV === 'production';
 const num = (v, d) => (v !== undefined && v !== '' && !Number.isNaN(Number(v)) ? Number(v) : d);
 const bool = (v, d) => (v === undefined || v === '' ? d : String(v).toLowerCase() === 'true');
 
+const portfolioDemo = bool(process.env.PORTFOLIO_DEMO, false);
+
 const config = {
   isProd,
-  portfolioDemo: bool(process.env.PORTFOLIO_DEMO, false),
-  portfolioDb: "fashion_collections_portfolio_2026",
+  portfolioDemo,
+  portfolioDb: process.env.PORTFOLIO_DB_NAME,
   port: num(process.env.PORT, 5000),
-  mongoUri: process.env.MONGODB_URI || process.env.MONGO_URI,
+  mongoUri: process.env.MONGODB_URI || (portfolioDemo ? undefined : process.env.MONGO_URI),
   jwtSecret: process.env.JWT_SECRET,
   clientUrls: (process.env.CLIENT_URL || process.env.RENDER_EXTERNAL_URL || 'http://localhost:3000,http://localhost:5173')
     .split(',').map((s) => s.trim()).filter(Boolean),
@@ -69,7 +72,7 @@ config.cloudinaryEnabled = Boolean(
 );
 
 const validate = () => {
-  const problems = [];
+  const problems = portfolioDatabaseProblems(config);
   if (!config.mongoUri) problems.push('MONGODB_URI is missing');
   if (!config.jwtSecret) problems.push('JWT_SECRET is missing');
   else if (isProd && (config.jwtSecret.length < 32 || /change_this/i.test(config.jwtSecret))) {

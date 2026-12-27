@@ -122,3 +122,6 @@ test('COD settlement timestamp is idempotent and Google-only password change is 
  const result=await request(app).patch('/api/admin/orders/'+order.id).set(auth(token)).send({markCodPaid:true});
  assert.equal(result.status,200,result.text);assert.equal(+new Date(result.body.order.paymentInfo.paidAt),+paidAt);
 });
+
+// Keep the namespace isolation regression in the same disposable CI entry point.
+require('./portfolio-database.integration.cjs');

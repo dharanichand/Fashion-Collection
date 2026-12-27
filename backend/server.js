@@ -1,3 +1,6 @@
+const { config, validate } = require('./config/env');
+// Fail closed before loading models or initiating any connection.
+validate();
 const path = require('path');
 const { randomUUID }=require('node:crypto');
 const mongoose=require('mongoose');
@@ -8,10 +11,7 @@ const helmet = require('helmet');
 const compression = require('compression');
 const morgan = require('morgan');
 const { rateLimit } = require('express-rate-limit');
-const { config, validate } = require('./config/env');
 const connectDB = require('./config/db');
-
-validate();
 const app = express();
 app.set('trust proxy', 1); // Render / Railway / Nginx sit in front of the app
 
