@@ -13,8 +13,8 @@ const { randomBytes } = require('node:crypto');
 const { MongoMemoryReplSet } = require('mongodb-memory-server');
 const { MongoClient } = require('mongoose').mongo;
 const legacy = 'fashion_collections_portfolio_2026';
-const current = 'fashion_collections_portfolio_2026_v2';
-const dirty = 'fashion_collections_portfolio_2026_dirty';
+const current = 'fashion_collections_portfolio_2026_v3';
+const dirty = 'fashion_collections_portfolio_2026_d1';
 const sleep = ms => new Promise(r=>setTimeout(r,ms));
 async function freePort() {
   const server = net.createServer().listen(0,'127.0.0.1');

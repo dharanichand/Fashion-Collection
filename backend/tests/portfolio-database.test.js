@@ -6,13 +6,23 @@ const fs = require('node:fs');
 const os = require('node:os');
 const { portfolioDatabaseProblems, assertPortfolioDatabase } = require('../config/portfolioDatabase');
 
-const name = 'fashion_collections_portfolio_2026_v2';
+const name = 'fashion_collections_portfolio_2026_v3';
+const maxName = 'fashion_collections_portfolio_2026_v30';
+const overlong = 'fashion_collections_portfolio_2026_v300';
+const previousOverlong = 'fashion_collections_portfolio_2026_v2_20261227';
 const legacy = 'fashion_collections_portfolio_2026';
 const uri = db => 'mongodb+srv://fixture-user:dummy-password@fashion.example.invalid/' + db + '?authSource=admin&retryWrites=true&w=majority';
 const cfg = (portfolioDb, mongoUri, portfolioDemo=true) => ({ portfolioDemo, portfolioDb, mongoUri });
 
 test('only explicit versioned demo names with matching URI database are accepted', () => {
+  assert.equal(Buffer.byteLength(name),37);
+  assert.equal(Buffer.byteLength(maxName),38);
+  assert.equal(Buffer.byteLength(overlong),39);
   assert.deepEqual(portfolioDatabaseProblems(cfg(name,uri(name))),[]);
+  assert.deepEqual(portfolioDatabaseProblems(cfg(maxName,uri(maxName))),[]);
+  for (const bad of [overlong,previousOverlong]) {
+    assert.throws(()=>assertPortfolioDatabase(cfg(bad,uri(bad))),/38 bytes maximum for Atlas Free/);
+  }
   assert.deepEqual(portfolioDatabaseProblems(cfg(name,'mongodb://localhost:27017,localhost:27018/'+name+'?replicaSet=rs0')),[]);
   for (const bad of [undefined,'','admin','test',legacy,'fcaa_demo_portfolio_v2','snapattend_demo_portfolio_v2',
     'fashion_collections_portfolio_2026_UPPER', 'fashion_collections_portfolio_2026_v2.bad',
@@ -40,6 +50,8 @@ test('production server exits before a MongoDB connection on unsafe demo configu
     for (const env of [
       base,
       {...base,PORTFOLIO_DB_NAME:legacy},
+      {...base,PORTFOLIO_DB_NAME:overlong,MONGODB_URI:'mongodb://127.0.0.1:1/'+overlong},
+      {...base,PORTFOLIO_DB_NAME:previousOverlong,MONGODB_URI:'mongodb://127.0.0.1:1/'+previousOverlong},
       {...base,PORTFOLIO_DB_NAME:name,MONGODB_URI:'mongodb://127.0.0.1:1/'+legacy},
       {...base,PORTFOLIO_DB_NAME:name,MONGODB_URI:'',MONGO_URI:base.MONGODB_URI},
       {...base,PORTFOLIO_DB_NAME:name,PORTFOLIO_DEMO:'false'},
