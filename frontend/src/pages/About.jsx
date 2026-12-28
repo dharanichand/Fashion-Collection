@@ -7,7 +7,7 @@ export default function About() {
   if (portfolioDemo) return <main className="section" style={{paddingTop:'9rem', minHeight:'85vh'}}><div className="container" style={{maxWidth:950}}>
     <span className="label">Engineering case study</span>
     <h1 className="display-lg" style={{margin:'1rem 0'}}>Fashion Collections Atelier</h1>
-    <p className="body-lg">A full-stack MERN portfolio project maintained by Dharani Chand Ayinavolu, modelled on an Indian jewellery storefront.</p>
+    <p className="body-lg">A full-stack MERN application maintained by Dharani Chand Ayinavolu, modelled on an Indian jewellery storefront.</p>
     <section className="card" style={{padding:'1.5rem',marginTop:'2rem'}}>
       <h2 className="display-sm">Explore the implementation</h2>
       <ul style={{margin:'1rem 0',paddingLeft:'1.25rem',lineHeight:1.9,color:'var(--text-light)'}}>

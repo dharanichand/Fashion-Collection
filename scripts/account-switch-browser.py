@@ -8,7 +8,7 @@ with sync_playwright() as pw:
  context=browser.new_context()
  context.route('**/*',lambda r:r.continue_() if urlparse(r.request.url).hostname==p.hostname else r.abort())
  a=context.new_page();a.goto(url+'/auth');assert a.request.get(url+'/api/config').json()['portfolioDemo']
- a.get_by_role('button',name='Start demo shopper session').click()
+ a.get_by_role('button',name='Start guest shopping session').click()
  a.wait_for_function("()=>JSON.parse(sessionStorage.getItem('fc_user'))?.id")
  aid=a.evaluate("JSON.parse(sessionStorage.getItem('fc_user')).id")
  products=a.request.get(url+'/api/products?pagination=cursor&limit=24').json()['products']
@@ -16,7 +16,7 @@ with sync_playwright() as pw:
  a.goto(url+'/product/'+product['_id']);a.get_by_role('button',name='Add to Cart',exact=True).click()
  a.wait_for_function("id=>JSON.parse(localStorage.getItem('fc_cart_'+id)||'[]').length>0",arg=aid)
  a.evaluate("sessionStorage.setItem('fc_checkout_attempt',JSON.stringify({user:JSON.parse(sessionStorage.getItem('fc_user')).id,key:'fictional-attempt'}))")
- b=context.new_page();b.goto(url+'/auth');b.get_by_role('button',name='Start demo shopper session').click()
+ b=context.new_page();b.goto(url+'/auth');b.get_by_role('button',name='Start guest shopping session').click()
  b.wait_for_function("old=>JSON.parse(sessionStorage.getItem('fc_user'))?.id&&JSON.parse(sessionStorage.getItem('fc_user')).id!==old",arg=aid)
  bid=b.evaluate("JSON.parse(sessionStorage.getItem('fc_user')).id");assert aid!=bid
  # The stale expected identity remains blocked even if the browser cookie changed.

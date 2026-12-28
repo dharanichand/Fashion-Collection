@@ -16,7 +16,7 @@ export default function Profile() {
   if (!user) return <main className="section profile-page"><div className="container profile-container"><h1 className="display-sm">Please sign in</h1><Link to="/auth" state={{ from: '/profile' }} className="btn btn-primary">Sign in</Link></div></main>;
 
   if (!loaded || configError) return <main className="section profile-page"><div className="container">Account settings unavailable. Try again later.</div></main>;
-  if (portfolioDemo) return <main className="section profile-page"><div className="container"><section className="card portfolio-panel"><span className="label">Temporary demo account</span><h1 className="display-md">Demo Shopper</h1><p>No personal information has been collected. The temporary account and sample orders expire after two hours.</p><Link className="btn btn-primary" to="/orders">View sample orders</Link><Link className="btn btn-outline" to="/shop">Continue exploring</Link></section></div></main>;
+  if (portfolioDemo) return <main className="section profile-page"><div className="container"><section className="card portfolio-panel"><span className="label">Temporary guest account</span><h1 className="display-md">Guest Shopper</h1><p>No personal information has been collected. The temporary account and sample orders expire after two hours.</p><Link className="btn btn-primary" to="/orders">View sample orders</Link><Link className="btn btn-outline" to="/shop">Continue exploring</Link></section></div></main>;
 
   const set = (key) => (event) => setForm((current) => ({ ...current, [key]: event.target.value }));
 

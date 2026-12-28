@@ -282,7 +282,7 @@ export default function ProductDetail() {
         {activeTab === 'reviews' && (
           <div>
             {product.reviews?.length === 0 && (
-              <p style={{ color: 'var(--text-muted)', marginBottom: '2rem' }}>{portfolioDemo ? 'Reviews are not collected in this public portfolio demo.' : 'No reviews yet. Be the first to review!'}</p>
+              <p style={{ color: 'var(--text-muted)', marginBottom: '2rem' }}>{portfolioDemo ? 'Reviews are not collected for sample products.' : 'No reviews yet. Be the first to review!'}</p>
             )}
             {product.reviews?.map((r, i) => (
               <div key={i} style={{ padding: '1.5rem', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', marginBottom: '1rem', background: 'var(--black-3)' }}>

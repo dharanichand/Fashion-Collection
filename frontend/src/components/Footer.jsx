@@ -15,7 +15,7 @@ const Footer = () => {
             <div className="logo-wrap footer-logo-wrap">
               <img className="footer-logo-img" src={logoImg} alt={store.name} />
             </div>
-            <p>{portfolioDemo ? 'A MERN software engineering portfolio. Product images and inventory are illustrative; no real orders are accepted.' : 'Beautiful rolled gold jewellery for weddings, festivals and everyday wear, carefully chosen and packed with love.'}</p>
+            <p>{portfolioDemo ? 'Explore rolled gold jewellery designs. Product images and inventory are illustrative; no real orders are accepted.' : 'Beautiful rolled gold jewellery for weddings, festivals and everyday wear, carefully chosen and packed with love.'}</p>
             <div className="footer-contact">
               {store.phone && <a href={`tel:${store.phone.replace(/\s/g, '')}`}><Phone size={14} aria-hidden="true" /> <span>{store.phone}</span></a>}
               {store.email && <a href={`mailto:${store.email}`}><Mail size={14} aria-hidden="true" /> <span>{store.email}</span></a>}
@@ -56,7 +56,7 @@ const Footer = () => {
         </div>
 
         <div className="footer-bottom">
-          <p>{portfolioDemo ? <>Portfolio by Dharani Chand Ayinavolu · <a href="https://github.com/dharanichand/Fashion-Collection" target="_blank" rel="noreferrer">GitHub</a></> : <>© {new Date().getFullYear()} {store.name}. All rights reserved.</>}</p>
+          <p>{portfolioDemo ? <>Maintained by Dharani Chand Ayinavolu · <a href="https://github.com/dharanichand/Fashion-Collection" target="_blank" rel="noreferrer">GitHub</a></> : <>© {new Date().getFullYear()} {store.name}. All rights reserved.</>}</p>
           <div className="social-links">
             {wa && <a href={wa} target="_blank" rel="noreferrer" className="social-link" aria-label="WhatsApp"><MessageCircle size={15} /></a>}
             {store.instagram && <a href={store.instagram} target="_blank" rel="noreferrer" className="social-link" aria-label="Instagram"><Instagram size={15} /></a>}

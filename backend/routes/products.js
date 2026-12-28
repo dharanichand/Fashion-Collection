@@ -77,7 +77,7 @@ router.get('/:id', asyncHandler(async (req, res) => {
   res.json({ success: true, product:{...product,variants} });
 }));
 
-router.post('/:id/reviews', protect, (req,res,next) => config.portfolioDemo ? res.status(403).json({success:false,message:'Public reviews are disabled in the portfolio demo'}) : next(), validate(z.object({
+router.post('/:id/reviews', protect, (req,res,next) => config.portfolioDemo ? res.status(403).json({success:false,message:'Reviews are disabled for sample products'}) : next(), validate(z.object({
   rating: z.coerce.number().int().min(1).max(5),
   comment: z.string().trim().max(1000).optional(),
 })), asyncHandler(async (req, res) => {

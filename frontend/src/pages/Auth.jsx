@@ -30,8 +30,8 @@ export default function AuthPage() {
 
   const startDemo = async () => {
     setLoading(true); setError('');
-    try { const { data } = await authAPI.demo(); login(data); showToast('Demo shopper session started', 'success'); navigate(location.state?.from || '/shop', { replace: true }); }
-    catch(err) { setError(err.response?.data?.message || 'Could not start demo. Please try again.'); }
+    try { const { data } = await authAPI.demo(); login(data); showToast('Guest shopping session started', 'success'); navigate(location.state?.from || '/shop', { replace: true }); }
+    catch(err) { setError(err.response?.data?.message || 'Could not start your guest session. Please try again.'); }
     finally { setLoading(false); }
   };
   const handleGoogleSuccess = async (credentialResponse) => {
@@ -67,11 +67,11 @@ export default function AuthPage() {
     <main className="section" style={{ minHeight:'80vh', paddingTop:'9rem' }}>
       <div className="container">
         <section className="card portfolio-panel">
-          <span className="label">Fashion Collections · Portfolio</span>
+          <span className="label">Fashion Collections Atelier</span>
           <h1 className="display-sm" style={{margin:'1rem 0'}}>{!loaded ? 'Preparing your session' : configError ? 'Store unavailable' : 'Explore as a guest shopper'}</h1>
-          {portfolioDemo && <p>Try the full browse-to-order experience with a private, temporary demo session. No name, phone, email or password required. Orders are simulated; no payment or shipment occurs. Your session and demo orders expire after two hours.</p>}
+          {portfolioDemo && <p>Try the full browse-to-order experience with a private, temporary guest session. No name, phone, email or password required. Orders are simulated; no payment or shipment occurs. Your session and sample orders expire after two hours.</p>}
           {error && <p role="alert" style={{color:'#E74C3C'}}>{error}</p>}
-          {portfolioDemo && <button className="btn btn-primary" onClick={startDemo} disabled={loading}>{loading ? 'Starting…' : 'Start demo shopper session'}</button>}
+          {portfolioDemo && <button className="btn btn-primary" onClick={startDemo} disabled={loading}>{loading ? 'Starting…' : 'Start guest shopping session'}</button>}
           {configError && <button className="btn btn-outline" onClick={()=>window.location.reload()}>Try again</button>}
           <Link className="btn btn-ghost" to="/shop">Continue browsing</Link>
         </section>

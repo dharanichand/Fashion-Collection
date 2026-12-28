@@ -14,7 +14,7 @@ export default function Contact() {
     store.address && { Icon: MapPin, label: 'Address', text: store.address },
   ].filter(Boolean);
 
-  if (portfolioDemo) return <PolicyPage title="Project contact"><p>This is a portfolio demonstration, not a retail jewellery contact channel. For source code, architecture and verification notes, visit the GitHub repository.</p><a href="https://github.com/dharanichand/Fashion-Collection" rel="noreferrer" target="_blank">View project on GitHub</a></PolicyPage>;
+  if (portfolioDemo) return <PolicyPage title="Project contact"><p>This application does not offer retail jewellery sales or customer support. For source code, architecture and verification notes, visit the GitHub repository.</p><a href="https://github.com/dharanichand/Fashion-Collection" rel="noreferrer" target="_blank">View project on GitHub</a></PolicyPage>;
   return (
     <PolicyPage label="Get in touch" title="Contact Us">
       <p>Questions about a design, size, colour or your order? We usually reply the same day.</p>

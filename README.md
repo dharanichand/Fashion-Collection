@@ -1,6 +1,6 @@
 # Fashion Collections Atelier
 
-**[Open live portfolio demo](https://fashion-collections-atelier.onrender.com/)** (free hosting may cold-start).
+**[Open Fashion Collections Atelier](https://fashion-collections-portfolio.onrender.com/)** (free hosting may cold-start).
 
 Maintainer: **Dharani Chand Ayinavolu**. Portfolio release with AI-assisted refinement and generated illustrative jewellery imagery.
 
@@ -31,9 +31,9 @@ npm run dev
 
 Open [localhost:3000](http://localhost:3000). On its first development start, the backend seeds demo products if the catalogue is empty. The API listens on port 5000 by default. Frontend requests to `/api` are proxied to Express by Vite.
 
-## Two-minute public portfolio demo
+## Explore the storefront
 
-Choose any product, try the search and browse filters, add it to the cart and start a temporary demo shopper session. Place a sample COD order, read your own order history and cancel it. The public app never requests personal information or payment details: all demo users and orders are temporary, sample stock is not depleted, and public reviews and admin writes are disabled. The catalogue includes 38 sample SKUs across 12 categories and 15 locally hosted design images, including explicit size variants.
+Choose any product, try the search and browse filters, add it to the cart and start a temporary guest session. Place a sample COD order, read your own order history and cancel it. The public app never requests personal information or payment details: all demo users and orders are temporary, sample stock is not depleted, and public reviews and admin writes are disabled. The catalogue includes 38 sample SKUs across 12 categories and 15 locally hosted design images, including explicit size variants.
 
 The admin/store-owner, inventory deduction, regular account and optional payment flows remain available in a separate private local setup with `PORTFOLIO_DEMO=false`. Public shared admin passwords are intentionally not provided.
 

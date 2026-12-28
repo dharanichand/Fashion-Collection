@@ -110,8 +110,8 @@ const Navbar = () => {
                 {userMenuOpen && (
                   <div className="account-menu">
                     <div style={{ padding: '0.75rem 1rem', borderBottom: '1px solid var(--border)', marginBottom: '0.25rem' }}>
-                      <div style={{ fontSize: '0.85rem', color: 'var(--gold)', fontWeight: 500 }}>{user.name}</div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{portfolioDemo ? 'Temporary demo session' : user.email}</div>
+                      <div style={{ fontSize: '0.85rem', color: 'var(--gold)', fontWeight: 500 }}>{portfolioDemo ? 'Guest Shopper' : user.name}</div>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{portfolioDemo ? 'Temporary guest session' : user.email}</div>
                     </div>
                     <Link to="/profile" className="account-menu-link"><User size={14} /> My Profile</Link>
                     {user.role === 'admin' && <Link to="/admin" className="account-menu-link"><Package size={14} /> Admin Panel</Link>}
@@ -138,7 +138,7 @@ const Navbar = () => {
           </div>
         </div>
 
-        {portfolioDemo && <div className="portfolio-banner"><span>Portfolio demo</span><span>Illustrative jewellery · no real orders or payments</span></div>}
+        {portfolioDemo && <div className="portfolio-banner"><span>Sample catalogue</span><span>No real orders or payments</span></div>}
         {mobileOpen && (
           <div className="mobile-menu" id="mobile-navigation">
             <button type="button" className="nav-link atelier-mobile-search" aria-haspopup="dialog" onClick={openSearch}><Search size={17} aria-hidden="true" /> Search jewellery</button>
@@ -148,7 +148,7 @@ const Navbar = () => {
               </Link>
             ))}
             <Link to="/wishlist" className="nav-link" style={{ fontSize: '1rem', padding: '0.5rem 0' }}>Wishlist</Link>
-            {!user && <Link to="/auth" className="btn btn-primary" style={{ textAlign: 'center' }}>{portfolioDemo ? 'Try demo' : 'Sign In'}</Link>}
+            {!user && <Link to="/auth" className="btn btn-primary" style={{ textAlign: 'center' }}>{portfolioDemo ? 'Continue as guest' : 'Sign In'}</Link>}
           </div>
         )}
       </nav>
