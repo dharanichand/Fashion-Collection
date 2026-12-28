@@ -14,13 +14,20 @@ export default function Contact() {
     store.address && { Icon: MapPin, label: 'Address', text: store.address },
   ].filter(Boolean);
 
-  if (portfolioDemo) return <PolicyPage title="Project contact"><p>This application does not offer retail jewellery sales or customer support. For source code, architecture and verification notes, visit the GitHub repository.</p><a href="https://github.com/dharanichand/Fashion-Collection" rel="noreferrer" target="_blank">View project on GitHub</a></PolicyPage>;
+  const contactItems = portfolioDemo ? [
+    { Icon: Mail, label: 'Customer care email', text: 'Business email address to be added' },
+    { Icon: Phone, label: 'Customer care phone', text: 'Business phone number to be added' },
+    { Icon: MapPin, label: 'Our address', text: 'Business address to be added' },
+  ] : items;
   return (
     <PolicyPage label="Get in touch" title="Contact Us">
-      <p>Questions about a design, size, colour or your order? We usually reply the same day.</p>
+      {portfolioDemo ? (
+        <><p><strong>Fashion Collections Atelier</strong></p>
+          <p>For questions about designs, sizing or jewellery care, our business contact details are listed below. These are placeholders; enquiries and retail services are not available yet.</p></>
+      ) : <p>Questions about a design, size, colour or your order? We usually reply the same day.</p>}
       <div style={{ display: 'grid', gap: '1rem', marginTop: '1.5rem' }}>
-        {items.length === 0 && <p>Contact details will be added soon.</p>}
-        {items.map(({ Icon, label, text, href }) => {
+        {contactItems.length === 0 && <p>Contact details will be added soon.</p>}
+        {contactItems.map(({ Icon, label, text, href }) => {
           const inner = (<><Icon size={22} color="var(--gold)" /><span><strong style={{ display: 'block', color: 'var(--off-white)' }}>{label}</strong>{text}</span></>);
           const style = { display: 'flex', gap: '1rem', alignItems: 'center', padding: '1.1rem 1.3rem' };
           return href

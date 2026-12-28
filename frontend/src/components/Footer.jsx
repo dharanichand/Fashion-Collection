@@ -56,7 +56,7 @@ const Footer = () => {
         </div>
 
         <div className="footer-bottom">
-          <p>{portfolioDemo ? <>Maintained by Dharani Chand Ayinavolu · <a href="https://github.com/dharanichand/Fashion-Collection" target="_blank" rel="noreferrer">GitHub</a></> : <>© {new Date().getFullYear()} {store.name}. All rights reserved.</>}</p>
+          <p>© {new Date().getFullYear()} {portfolioDemo ? 'Fashion Collections Atelier' : store.name}. All rights reserved.</p>
           <div className="social-links">
             {wa && <a href={wa} target="_blank" rel="noreferrer" className="social-link" aria-label="WhatsApp"><MessageCircle size={15} /></a>}
             {store.instagram && <a href={store.instagram} target="_blank" rel="noreferrer" className="social-link" aria-label="Instagram"><Instagram size={15} /></a>}

@@ -71,6 +71,14 @@ with sync_playwright() as pw:
             page.get_by_role("button",name="Cancel order").click()
             expect(page.get_by_text("Cancelled",exact=True)).to_be_visible()
             no_overflow(page)
+        page.goto(URL+'/about')
+        expect(page.get_by_role("heading", name="Fashion Collections Atelier")).to_be_visible()
+        expect(page.get_by_text("Orders are simulated; no payments or shipments occur.", exact=False)).to_be_visible()
+        page.goto(URL+'/contact')
+        expect(page.get_by_role("heading", name="Contact Us")).to_be_visible()
+        for placeholder in ["Business email address to be added", "Business phone number to be added", "Business address to be added"]:
+            expect(page.get_by_text(placeholder, exact=True)).to_be_visible()
+        assert page.locator('a[href^="tel:"], a[href^="mailto:"], a[href*="github.com"]').count() == 0
         assert not errors, errors
         print("PASS",name,width,height,"home, catalogue, pagination, search, product, no overflow/browser exceptions"+(", guest checkout & cancellation" if name=="Mobile" else ""),flush=True)
         ctx.close()
