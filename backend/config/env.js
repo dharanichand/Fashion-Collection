@@ -71,6 +71,22 @@ config.cloudinaryEnabled = Boolean(
   config.cloudinary.cloudName && config.cloudinary.apiKey && config.cloudinary.apiSecret
 );
 
+// Explicit, independent credentials for the isolated shopper OAuth flow.
+const pg = {
+  clientId:process.env.PORTFOLIO_GOOGLE_CLIENT_ID,
+  clientSecret:process.env.PORTFOLIO_GOOGLE_CLIENT_SECRET,
+  identityKey:process.env.PORTFOLIO_GOOGLE_IDENTITY_KEY,
+  redirectUri:process.env.PORTFOLIO_GOOGLE_REDIRECT_URI
+};
+let validGoogleCallback=false;
+try {
+  const u = new URL(pg.redirectUri);
+  validGoogleCallback = u.protocol === 'https:' && !u.username && !u.password && !u.search && !u.hash &&
+    u.pathname === '/api/auth/shopper/google/callback' && config.clientUrls.includes(u.origin);
+}catch {}
+config.portfolioGoogle = portfolioDemo && /^[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(pg.clientId||'') &&
+  !!pg.clientSecret && Buffer.byteLength(pg.identityKey||'')>=32 && validGoogleCallback ? pg : null;
+
 const validate = () => {
   const problems = portfolioDatabaseProblems(config);
   if (!config.mongoUri) problems.push('MONGODB_URI is missing');

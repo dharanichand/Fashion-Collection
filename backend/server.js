@@ -33,7 +33,7 @@ app.use((req,res,next)=>{
   }
   next();
 });
-if (!config.isProd) app.use(morgan('dev'));
+if (!config.isProd) app.use(morgan('dev',{skip:req=>req.originalUrl.split('?')[0].startsWith('/api/auth/shopper/google')}));
 app.use(cors({
   origin: (origin, cb) => (!origin || config.clientUrls.includes(origin) ? cb(null, true) : cb(null, false)),
   credentials: true,
@@ -54,6 +54,9 @@ app.use('/api/auth/register', limiter(60, 15, 'Too many sign-ups from this netwo
 app.use('/api/auth/demo', limiter(60, 20, 'Too many guest sessions from this network. Try again later.'));
 app.use('/api/auth/shopper/register', limiter(60, 10, 'Too many account creations from this network. Try again later.'));
 app.use('/api/auth/shopper/login', limiter(15, 15, 'Too many login attempts. Try again in 15 minutes.'));
+app.use('/api/auth/shopper/recover', limiter(15, 10, 'Too many recovery attempts. Try again later.'));
+app.use('/api/auth/shopper/recovery-code', limiter(15, 10, 'Too many recovery attempts. Try again later.'));
+app.use('/api/auth/shopper/google', limiter(15, 30, 'Too many sign-in attempts. Try again later.'));
 app.use('/api/orders/checkout', limiter(60, 30, 'Too many checkout attempts from this network. Try again later.'));
 
 app.use(['/api/auth','/api/orders','/api/admin'],(_req,res,next)=>{res.set('Cache-Control','no-store');next()});
@@ -89,6 +92,7 @@ app.use((err, req, res, next) => {
 const start = async () => {
   await connectDB();
   await Promise.all([require('./models/User').init(),require('./models/Product').init(),require('./models/Order').init(),require('./models/StockMovement').init(),require('./models/PaymentEvent').init()]);
+  if(config.portfolioGoogle)await require('./models/ShopperGoogleChallenge').init();
   // First run on a developer machine: load demo products so the shop is not empty.
   // (Never in production — add real products from /admin there.)
   if (config.portfolioDemo) {

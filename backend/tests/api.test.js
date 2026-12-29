@@ -99,7 +99,7 @@ test('provider deadline fails closed without hanging a worker',async()=>{
 });
 
 test('isolated shopper endpoints cannot be used on a real-store deployment', async () => {
-  for (const endpoint of ['/api/auth/shopper/register','/api/auth/shopper/login']) {
+  for (const endpoint of ['/api/auth/shopper/register','/api/auth/shopper/login','/api/auth/shopper/recover','/api/auth/shopper/recovery-code','/api/auth/shopper/google/start']) {
     assert.equal((await request(app).post(endpoint).send({password:'SyntheticFixture123!'})).status,404);
   }
 });

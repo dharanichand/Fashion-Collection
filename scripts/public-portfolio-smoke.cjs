@@ -14,7 +14,7 @@ async function request(path,{data,token,status=200,method=data?'POST':'GET'}={})
 (async()=>{
  const cfg=await request('/api/config');
  assert(cfg.portfolioDemo===true,'Not the safe public demo; no writes attempted');
- assert.equal(cfg.razorpayEnabled,false); assert.equal(cfg.uploadEnabled,false); assert.equal(cfg.googleClientId,null);
+ assert.equal(cfg.razorpayEnabled,false); assert.equal(cfg.uploadEnabled,false); assert.equal(cfg.googleClientId,null); assert.equal(cfg.shopperGoogleEnabled,false);
  assert.equal(cfg.store.phone,''); assert.equal(cfg.store.email,'');
  assert((await request('/api/health')).success);
  const all = [], imagePaths = new Set();
@@ -53,7 +53,15 @@ async function request(path,{data,token,status=200,method=data?'POST':'GET'}={})
  await request('/api/auth/shopper/login',{data:{handle:registered.user.shopperHandle,password:'WrongPasswordFixture42!'},status:401});
  const returning=await request('/api/auth/shopper/login',{data:{handle:registered.user.shopperHandle,password}});
  assert.equal(returning.user.id,registered.user.id);
- await request('/api/auth/logout',{token:returning.token,data:{}});
+ assert.match(registered.recoveryCode,/^[A-Za-z0-9_-]{43}$/);
+ const nextPassword='New-'+require('crypto').randomUUID();
+ const reset=await request('/api/auth/shopper/recover',{data:{handle:registered.user.shopperHandle,recoveryCode:registered.recoveryCode,newPassword:nextPassword}});
+ assert.match(reset.recoveryCode,/^[A-Za-z0-9_-]{43}$/);assert.notEqual(reset.recoveryCode,registered.recoveryCode);
+ await request('/api/auth/profile',{token:returning.token,status:401});
+ await request('/api/auth/shopper/recover',{data:{handle:registered.user.shopperHandle,recoveryCode:registered.recoveryCode,newPassword:nextPassword},status:401});
+ const recovered=await request('/api/auth/shopper/login',{data:{handle:registered.user.shopperHandle,password:nextPassword}});
+ assert.equal(recovered.user.id,registered.user.id);
+ await request('/api/auth/logout',{token:recovered.token,data:{}});
 
  await request('/api/admin/stats',{status:401});
  const a=await request('/api/auth/demo',{data:{},status:201});
@@ -76,5 +84,5 @@ async function request(path,{data,token,status=200,method=data?'POST':'GET'}={})
  const cancelled=(await request('/api/orders/'+order._id+'/cancel',{token:a.token,data:{reason:'Fictional text intentionally ignored'}})).order;
  assert.equal(cancelled.orderStatus,'cancelled'); assert.equal(cancelled.cancelReason,undefined);
  const finalStock=(await request('/api/products/'+product._id)).product.stock; assert.equal(finalStock,product.stock);
- console.log(JSON.stringify({result:'PASS',origin:origin.origin,products:all.length,localImages:imagePaths.size,categories:cfg.categories.length,checks:['health','private scoped guest sessions','pseudonymous account registration and return sign-in','all images HTTP 200','cursor continuation no duplicates','all categories populated','SKU search','price sort','out-of-stock','no real-account registration','unauthorized admin 401/403','real profile/review disabled','no real payment checkout','server-calculated prices','PII fields stripped','order history','cross-account read/cancel denied','cancellation','shared demo stock stable']}));
+ console.log(JSON.stringify({result:'PASS',origin:origin.origin,products:all.length,localImages:imagePaths.size,categories:cfg.categories.length,checks:['health','private scoped guest sessions','pseudonymous account registration and return sign-in','one-use password recovery and old session revocation','all images HTTP 200','cursor continuation no duplicates','all categories populated','SKU search','price sort','out-of-stock','no real-account registration','unauthorized admin 401/403','real profile/review disabled','no real payment checkout','server-calculated prices','PII fields stripped','order history','cross-account read/cancel denied','cancellation','shared demo stock stable']}));
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -51,6 +51,9 @@ const userSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Product'
   }],
+  // Only the isolated shopper account uses these digests; never persist a raw recovery code or Google claims.
+  shopperRecoveryDigest: {type:String,select:false},
+  shopperGoogleDigest: {type:String,select:false},
   demoExpiresAt: Date,
   tokenVersion:{type:Number,default:0,select:true},
   createdAt: {
@@ -61,6 +64,7 @@ const userSchema = new mongoose.Schema({
 
 
 userSchema.index({ demoExpiresAt: 1 }, { expireAfterSeconds: 0 });
+userSchema.index({shopperGoogleDigest:1},{unique:true,sparse:true});
 
 userSchema.pre('save', async function() {
   if (!this.isModified('password') || !this.password) return;

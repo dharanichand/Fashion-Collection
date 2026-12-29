@@ -6,7 +6,13 @@ import { useStore } from '../context/StoreContext';
 import { useApp } from '../context/AppContext';
 
 export default function Profile() {
-  const { user, login, showToast } = useApp();
+  const { user, login, showToast, recoveryNotice, clearRecoveryNotice } = useApp();
+  const [reissuedCode,setReissuedCode]=useState(null);
+  const [recoveryPassword,setRecoveryPassword]=useState('');
+  const [recoveryBusy,setRecoveryBusy]=useState(false);
+  const [recoveryError,setRecoveryError]=useState('');
+  const shownRecovery=reissuedCode||recoveryNotice;
+  const reissue=async e=>{e.preventDefault();setRecoveryBusy(true);setRecoveryError('');try{const {data}=await authAPI.newRecoveryCode(recoveryPassword);clearRecoveryNotice();setReissuedCode(data.recoveryCode);setRecoveryPassword('')}catch(err){setRecoveryError(err.response?.data?.message||'Could not generate a recovery code.')}finally{setRecoveryBusy(false)}};
   const location=useLocation();
   const { portfolioDemo, loaded, configError } = useStore();
   const [form, setForm] = useState({ name: user?.name || '', phone: user?.phone || '', street: user?.address?.street || '', city: user?.address?.city || '', state: user?.address?.state || '', pincode: user?.address?.pincode || '' });
@@ -21,12 +27,28 @@ export default function Profile() {
     <span className="label">Account</span>
     <h1 className="display-md">{user.shopperHandle ? 'My account' : 'Guest shopper'}</h1>
     {user.shopperHandle ? <>
-      <p>{location.state?.created ? 'Your new account is ready. Save this shopper ID to sign in again.' : 'Use your shopper ID to sign in again.'}</p>
+      <p>{user.authProvider==='google'?'This account uses Google sign-in. Recover access through Google if you lose access to that account.':location.state?.created ? 'Your new account is ready. Save this shopper ID and recovery code to sign in again.' : 'Use your shopper ID to sign in again.'}</p>
       <div className="portfolio-sample"><label className="input-label" htmlFor="profile-shopper-id">Your shopper ID</label>
         <input id="profile-shopper-id" className="input" value={user.shopperHandle} readOnly onFocus={e=>e.target.select()} />
         <button type="button" className="btn btn-outline" onClick={async()=>{try {await navigator.clipboard.writeText(user.shopperHandle);showToast('Shopper ID copied','success')} catch {showToast('Select and copy the ID manually','info')}}}>Copy shopper ID</button>
       </div>
-      <p>Account and orders expire {new Date(user.expiresAt).toLocaleString('en-IN')}. Sign in again after a session expires. There is no email-based recovery.</p>
+      <p>Account and orders expire {new Date(user.expiresAt).toLocaleString('en-IN')}. Sign in again after a session expires.</p>
+      {user.authProvider==='local' && <div className="portfolio-sample">
+        <h2>Password recovery</h2>
+        {shownRecovery ? <>
+          <p>Save your recovery code securely now. It is shown only once and can reset your password. Keep it separate from your password.</p>
+          <label className="input-label" htmlFor="profile-recovery-code">Recovery code</label>
+          <input id="profile-recovery-code" className="input" value={shownRecovery} readOnly onFocus={e=>e.target.select()} />
+          <button type="button" className="btn btn-outline" onClick={async()=>{try{await navigator.clipboard.writeText(shownRecovery);showToast('Recovery code copied','success')}catch{showToast('Select and copy the code','info')}}}>Copy code</button>
+          <button type="button" className="btn btn-ghost" onClick={()=>{setReissuedCode(null);clearRecoveryNotice()}}>I have saved it</button>
+        </> : <form className="shopper-auth-form" onSubmit={reissue}>
+          <p>Set or replace a recovery code using your current password. Any previous code will stop working.</p>
+          <label className="input-label" htmlFor="profile-recovery-password">Current password</label>
+          <input id="profile-recovery-password" type="password" className="input" autoComplete="current-password" required minLength={12} maxLength={72} value={recoveryPassword} onChange={e=>setRecoveryPassword(e.target.value)}/>
+          {recoveryError && <p role="alert">{recoveryError}</p>}
+          <button className="btn btn-outline" disabled={recoveryBusy}>{recoveryBusy?'Generating…':'Generate new recovery code'}</button>
+        </form>}
+      </div>}
     </> : <p>Your guest account and orders expire after two hours. No personal contact information has been collected.</p>}
     {!user.shopperHandle && <Link className="btn btn-outline" to="/auth">Sign in or create account</Link>}
     <Link className="btn btn-primary" to="/orders">View orders</Link>

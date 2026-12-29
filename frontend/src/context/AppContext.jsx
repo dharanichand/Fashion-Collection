@@ -17,12 +17,15 @@ export const AppProvider = ({ children }) => {
     return savedList('wishlist',savedUser()?.id);
   });
   const [cartOpen, setCartOpen] = useState(false);
+  // Recovery codes stay in memory only; never in URL, cookies, session/local storage or user DTO.
+  const [recoveryNotice,setRecoveryNotice]=useState(null);
   const [toasts, setToasts] = useState([]);
   const identity=useRef(user), authSequence=useRef(0);
 
   const applySession=useCallback(next=>{
     const old=identity.current;
     if(old?.id!==next?.id){
+      setRecoveryNotice(null);
       setCart(savedList('cart',next?.id));setWishlist(savedList('wishlist',next?.id));
       sessionStorage.removeItem('fc_checkout_attempt');setCartOpen(false);
     }
@@ -69,6 +72,7 @@ export const AppProvider = ({ children }) => {
       setCart(owned);setWishlist(wishes);localStorage.removeItem('fc_cart_guest');localStorage.removeItem('fc_wishlist_guest');
     }
     identity.current=data.user;setUser(data.user);
+    setRecoveryNotice(data.recoveryCode?{id:data.user.id,code:data.recoveryCode}:null);
     localStorage.removeItem('fc_token');
     sessionStorage.setItem('fc_user', JSON.stringify(data.user));localStorage.setItem('fc_session_change',crypto.randomUUID());
   };
@@ -128,7 +132,7 @@ export const AppProvider = ({ children }) => {
 
   return (
     <AppContext.Provider value={{
-      user, login, logout,
+      user, login, logout, recoveryNotice:recoveryNotice&&recoveryNotice.id===user?.id?recoveryNotice.code:null, clearRecoveryNotice:()=>setRecoveryNotice(null),
       cart, addToCart, removeFromCart, updateQty, clearCart, cartCount, cartTotal,
       cartOpen, setCartOpen,
       wishlist, wishlistCount, isWishlisted, toggleWishlist, removeFromWishlist, clearWishlist,

@@ -10,6 +10,7 @@ const DEFAULTS = {
   portfolioDemo: false,
   configError: false,
   googleClientId: null,
+  shopperGoogleEnabled: false,
   uploadEnabled: false,
 };
 

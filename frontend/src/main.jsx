@@ -9,8 +9,11 @@ import './index.css'
 
 // Google client id comes from the backend config (or VITE_GOOGLE_CLIENT_ID as a fallback)
 const GoogleWrap = ({ children }) => {
-  const { googleClientId } = useStore()
-  const id = googleClientId || import.meta.env.VITE_GOOGLE_CLIENT_ID || 'google-not-configured'
+  const { googleClientId, portfolioDemo, loaded, configError } = useStore()
+  const id = googleClientId || import.meta.env.VITE_GOOGLE_CLIENT_ID
+  // Isolated shopper mode uses a redirect-based OIDC flow; do not load an external
+  // Google script in that mode or before the backend configuration is known.
+  if (!loaded || configError || portfolioDemo || !id) return children
   return <GoogleOAuthProvider clientId={id}>{children}</GoogleOAuthProvider>
 }
 

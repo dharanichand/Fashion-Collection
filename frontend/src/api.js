@@ -12,7 +12,7 @@ API.interceptors.request.use(config=>{
   return config;
 });
 API.interceptors.response.use(res=>res,err=>{
-  if (err.response?.status===401 && !/\/auth\/(?:login|register|google|demo|shopper\/(?:login|register))$/.test(err.config?.url||'')) {
+  if (err.response?.status===401 && !/\/auth\/(?:login|register|google|demo|shopper\/(?:login|register|recover))$/.test(err.config?.url||'')) {
     sessionStorage.removeItem('fc_user');
     window.dispatchEvent(new Event('fc-session-expired'));
   }
@@ -25,6 +25,9 @@ export const authAPI = {
   demo: () => API.post('/auth/demo', {}),
   registerShopper: (password) => API.post('/auth/shopper/register', {password}),
   loginShopper: (handle,password) => API.post('/auth/shopper/login', {handle,password}),
+  recoverShopper: (handle,recoveryCode,newPassword) => API.post('/auth/shopper/recover', {handle,recoveryCode,newPassword}),
+  newRecoveryCode: (currentPassword) => API.post('/auth/shopper/recovery-code', {currentPassword}),
+  startShopperGoogle: () => API.post('/auth/shopper/google/start', {}),
   logout:(account)=>API.post('/auth/logout',{},account?{headers:{'X-FC-Account':account}}:{}),
   register: (data) => API.post('/auth/register', data),
   login: (data) => API.post('/auth/login', data),

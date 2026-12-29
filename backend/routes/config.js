@@ -14,6 +14,7 @@ router.get('/', (req, res) => {
     cod: { enabled: config.cod.enabled, fee: config.cod.fee, maxAmount: config.cod.maxAmount },
     razorpayEnabled: config.razorpayEnabled,
     googleClientId: config.googleClientId || null,
+    shopperGoogleEnabled: Boolean(config.portfolioGoogle),
     uploadEnabled: config.cloudinaryEnabled,
     categories: config.portfolioDemo ? categories.filter(({value}) => require('../data/sampleProducts').some(p => p.category === value)) : categories,
   });

@@ -9,7 +9,8 @@ const logoImg = '/fashion-logo-transparent.png';
 
 export default function AuthPage() {
   const [mode, setMode] = useState('login');
-  const [form, setForm] = useState({ name: '', email: '', password: '', phone: '', handle: '', confirmation: '' });
+  const [form, setForm] = useState({ name: '', email: '', password: '', phone: '', handle: '', confirmation: '', recoveryCode:'' });
+  const [resetResult,setResetResult]=useState(null);
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -17,7 +18,7 @@ export default function AuthPage() {
   const { login, showToast } = useApp();
   const navigate = useNavigate();
   const location = useLocation();
-  const { googleClientId, portfolioDemo, loaded, configError } = useStore();
+  const { googleClientId, shopperGoogleEnabled, portfolioDemo, loaded, configError } = useStore();
   const googleConfigured = Boolean(googleClientId || (import.meta.env.VITE_GOOGLE_CLIENT_ID && import.meta.env.VITE_GOOGLE_CLIENT_ID !== 'your_google_client_id_here'));
 
   const update = (k, v) => { setForm(f => ({ ...f, [k]: v })); setError(''); };
@@ -47,14 +48,28 @@ export default function AuthPage() {
     }
   };
 
+  const switchMode = m => {setMode(m);setError('');setResetResult(null);setForm(f=>({...f,password:'',confirmation:'',recoveryCode:''}));};
+  const startShopperGoogle = async () => {
+    setGoogleLoading(true);setError('');
+    try{
+      const {data}=await authAPI.startShopperGoogle();
+      const url=new URL(data.url);
+      if(url.origin!=='https://accounts.google.com')throw new Error('Unexpected sign-in destination');
+      window.location.assign(url.href);
+    }catch(err){setError(err.response?.data?.message||'Google sign-in could not start. Try again.');setGoogleLoading(false);}
+  };
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     setError('');
     try {
       if (portfolioDemo) {
-        if (mode === 'register' && form.password !== form.confirmation) {
+        if (mode !== 'login' && form.password !== form.confirmation) {
           setError('Passwords do not match.'); return;
+        }
+        if(mode==='recover'){
+          const {data}=await authAPI.recoverShopper(form.handle,form.recoveryCode,form.password);
+          setResetResult(data.recoveryCode);setForm(f=>({...f,password:'',confirmation:'',recoveryCode:''}));return;
         }
         const { data } = mode === 'register'
           ? await authAPI.registerShopper(form.password)
@@ -97,16 +112,24 @@ export default function AuthPage() {
           <span className="label">Fashion Collections Atelier</span>
           <div className="shopper-auth-tabs" aria-label="Account options">
             {['login','register'].map(m => <button type="button" key={m} aria-pressed={mode === m}
-              disabled={loading} onClick={()=>{setMode(m);setError('');setForm(f=>({...f,password:'',confirmation:''}));}}>
+              disabled={loading||googleLoading} onClick={()=>switchMode(m)}>
               {m === 'login' ? 'Sign in' : 'Create account'}
             </button>)}
           </div>
-          <h1 className="display-sm">{mode === 'login' ? 'Welcome back' : 'Create your account'}</h1>
-          <p>{mode === 'login' ? 'Sign in with your assigned shopper ID and password.' :
-            'Choose a new password. We’ll issue your unique shopper ID. Your account and orders will remain available for seven days.'}</p>
-          {error && <p role="alert" className="shopper-auth-error">{error}</p>}
-          <form onSubmit={handleSubmit} className="shopper-auth-form">
-            {mode === 'login' && <div className="input-group">
+          <h1 className="display-sm">{mode==='recover'?'Reset your password':mode === 'login' ? 'Welcome back' : 'Create your account'}</h1>
+          <p>{mode === 'recover' ? 'Use your shopper ID and saved recovery code. If you signed up with Google, recover access through Google instead.' :
+            mode === 'login' ? 'Sign in with your assigned shopper ID and password.' :
+            'Choose a new password. We’ll issue your unique shopper ID and recovery code. Your account and orders remain available for seven days.'}</p>
+          {(error || new URLSearchParams(location.search).get('google')==='failed') && <p role="alert" className="shopper-auth-error">{error||'Google sign-in did not complete. Please try again.'}</p>}
+          {mode!=='recover' && shopperGoogleEnabled && <button type="button" className="btn btn-outline" disabled={loading||googleLoading} onClick={startShopperGoogle}>{googleLoading?'Connecting…':mode==='login'?'Sign in with Google':'Sign up with Google'}</button>}
+          {resetResult ? <div className="portfolio-sample" role="status">
+            <h2>Password reset successfully</h2><p>Save this replacement recovery code securely. The previous one is no longer valid. This code is shown only once.</p>
+            <label className="input-label" htmlFor="reset-recovery-code">New recovery code</label>
+            <input id="reset-recovery-code" className="input" readOnly value={resetResult} onFocus={e=>e.target.select()} />
+            <button type="button" className="btn btn-outline" onClick={async()=>{try{await navigator.clipboard.writeText(resetResult);showToast('Recovery code copied','success')}catch{showToast('Select and copy the recovery code','info')}}}>Copy code</button>
+            <button type="button" className="btn btn-primary" onClick={()=>switchMode('login')}>Continue to sign in</button>
+          </div> : <form onSubmit={handleSubmit} className="shopper-auth-form">
+            {mode !== 'register' && <div className="input-group">
               <label htmlFor="shopper-id" className="input-label">Shopper ID</label>
               <div className="input-icon">
                 <User size={15} className="icon" aria-hidden="true" />
@@ -114,8 +137,12 @@ export default function AuthPage() {
                   placeholder="shopper-…" value={form.handle} onChange={e=>update('handle',e.target.value)} required maxLength={30} />
               </div>
             </div>}
+            {mode==='recover' && <div className="input-group">
+              <label htmlFor="shopper-recovery-code" className="input-label">Recovery code</label>
+              <input id="shopper-recovery-code" className="input" type="password" autoComplete="off" autoCapitalize="none" maxLength={43} required value={form.recoveryCode} onChange={e=>update('recoveryCode',e.target.value)} />
+            </div>}
             <div className="input-group">
-              <label htmlFor="shopper-password" className="input-label">Password</label>
+              <label htmlFor="shopper-password" className="input-label">{mode==='recover'?'New password':'Password'}</label>
               <div className="input-icon">
                 <Lock size={15} className="icon" aria-hidden="true" />
                 <input id="shopper-password" className="input" type={showPass ? 'text' : 'password'} autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
@@ -125,14 +152,16 @@ export default function AuthPage() {
                 </button>
               </div>
             </div>
-            {mode === 'register' && <div className="input-group">
+            {mode !== 'login' && <div className="input-group">
               <label htmlFor="shopper-confirmation" className="input-label">Confirm password</label>
               <input id="shopper-confirmation" className="input" type="password" autoComplete="new-password"
                 required minLength={12} maxLength={72} value={form.confirmation} onChange={e=>update('confirmation',e.target.value)} />
             </div>}
-            <p className="shopper-auth-note">No email, phone number or personal details needed. Please use a fresh password{mode === 'register' ? ' and save your assigned ID; there is no email-based recovery' : ''}.</p>
-            <button className="btn btn-primary" type="submit" disabled={loading}>{loading ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}</button>
-          </form>
+            <p className="shopper-auth-note">{mode==='recover'?'If you have not saved a recovery code, we cannot reset an expired or locked account.':'No email, phone number or personal details needed. Please use a fresh password and save your recovery code.'}</p>
+            <button className="btn btn-primary" type="submit" disabled={loading||googleLoading}>{loading ? 'Please wait…' : mode==='recover'?'Reset password':mode === 'login' ? 'Sign in' : 'Create account'}</button>
+          </form>}
+          {mode==='login' && <button type="button" className="btn btn-ghost" onClick={()=>switchMode('recover')}>Forgot password?</button>}
+          {mode==='recover' && !resetResult && <button type="button" className="btn btn-ghost" onClick={()=>switchMode('login')}>Back to sign in</button>}
           <div className="shopper-auth-guest">
             <h2>Prefer to browse as a guest?</h2>
             <p>Continue without an account. Guest sessions and their orders expire after two hours.</p>

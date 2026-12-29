@@ -1,4 +1,5 @@
 const crypto = require('node:crypto');
+const bcrypt = require('bcryptjs');
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const { OAuth2Client } = require('google-auth-library');
@@ -49,6 +50,11 @@ const password = z.string().min(8, 'Password must be at least 8 characters').max
 const shopperPassword = z.string().min(12, 'Use a new password of at least 12 characters').max(72)
   .refine(v => Buffer.byteLength(v, 'utf8') <= 72, 'Password must be at most 72 UTF-8 bytes');
 const shopperHandle = z.string().trim().toLowerCase().regex(shopperHandlePattern, 'Enter your assigned shopper ID');
+const recoveryCode = z.string().trim().regex(/^[A-Za-z0-9_-]{43}$/, 'Enter your saved recovery code');
+const recoveryDigest = code=>crypto.createHash('sha256').update(code,'utf8').digest('hex');
+const issueRecovery = ()=>{const code=crypto.randomBytes(32).toString('base64url');return {code,digest:recoveryDigest(code)}};
+const activeLocalShopper = () => ({role:'user',authProvider:'local', demoExpiresAt:{$gt:new Date()}});
+
 const onlyShopperMode = (req,res,next) => {
   if (!config.portfolioDemo) return res.status(404).json({success:false,message:'Not found'});
   const origin = req.get('origin');
@@ -60,11 +66,12 @@ const onlyShopperMode = (req,res,next) => {
 };
 router.post('/shopper/register', onlyShopperMode, validate(z.object({password:shopperPassword}).strict()), asyncHandler(async (req,res) => {
   const handle = 'shopper-' + crypto.randomBytes(6).toString('hex');
+  const recovery = issueRecovery();
   const user = await User.create({
     name:'Shopper', email:handle+shopperEmailSuffix, password:req.body.password,
-    authProvider:'local', role:'user', demoExpiresAt:new Date(Date.now()+shopperLifetime)
+    authProvider:'local', role:'user', shopperRecoveryDigest:recovery.digest, demoExpiresAt:new Date(Date.now()+shopperLifetime)
   });
-  res.status(201).json({success:true,message:'Account created',token:sessionToken(res,user),user:safeUser(user)});
+  res.status(201).json({success:true,message:'Account created',token:sessionToken(res,user),user:safeUser(user),recoveryCode:recovery.code});
 }));
 router.post('/shopper/login', onlyShopperMode, validate(z.object({handle:shopperHandle,password:shopperPassword}).strict()), asyncHandler(async (req,res) => {
   const user = await User.findOne({
@@ -74,6 +81,96 @@ router.post('/shopper/login', onlyShopperMode, validate(z.object({handle:shopper
     return res.status(401).json({success:false,message:'Invalid shopper ID or password, or account expired'});
   }
   return res.json({success:true,message:'Login successful',token:sessionToken(res,user),user:safeUser(user)});
+}));
+
+// Recovery secrets are 256 random bits, hashed before storage. A reset uses a single atomic
+// compare-and-swap, so concurrent/replayed codes cannot change a password twice.
+router.post('/shopper/recover', onlyShopperMode, validate(z.object({handle:shopperHandle,recoveryCode,newPassword:shopperPassword}).strict()), asyncHandler(async (req,res)=>{
+  const digest=recoveryDigest(req.body.recoveryCode);
+  const eligible={...activeLocalShopper(),email:req.body.handle+shopperEmailSuffix,shopperRecoveryDigest:digest};
+  const user=await User.findOne(eligible).select('_id tokenVersion');
+  if(!user) return res.status(401).json({success:false,message:'Shopper ID or recovery code is invalid, or account expired'});
+  const next=issueRecovery(), hash=await bcrypt.hash(req.body.newPassword,12);
+  const result=await User.updateOne({...eligible,demoExpiresAt:{$gt:new Date()},_id:user._id,tokenVersion:user.tokenVersion||0},{$set:{password:hash,shopperRecoveryDigest:next.digest},$inc:{tokenVersion:1}});
+  if(result.modifiedCount!==1) return res.status(401).json({success:false,message:'Shopper ID or recovery code is invalid, or account expired'});
+  res.json({success:true,message:'Password reset. Sign in using your new password.',recoveryCode:next.code});
+}));
+// Existing local shoppers can establish/replace the recovery key after authenticating with their current password.
+router.post('/shopper/recovery-code', onlyShopperMode, protect, validate(z.object({currentPassword:shopperPassword}).strict()), asyncHandler(async(req,res)=>{
+  if(!shopperHandleOf(req.user)||req.user.authProvider!=='local')return res.status(403).json({success:false,message:'Sign in with your shopper account'});
+  const eligible={...activeLocalShopper(),_id:req.user._id,tokenVersion:req.user.tokenVersion||0};
+  const user=await User.findOne(eligible).select('+password');
+  if(!user||!(await user.comparePassword(req.body.currentPassword)))return res.status(400).json({success:false,message:'Current password is incorrect'});
+  const next=issueRecovery();
+  // Match existing hash, password and version to avoid racing another reset or reissue.
+  const prior=await User.findOne(eligible).select('+shopperRecoveryDigest +password');
+  if(!prior||prior.password!==user.password)return res.status(409).json({success:false,message:'Your account changed. Sign in and try again.'});
+  const result=await User.updateOne({...eligible,demoExpiresAt:{$gt:new Date()},password:user.password,shopperRecoveryDigest:prior.shopperRecoveryDigest||{$exists:false}},{$set:{shopperRecoveryDigest:next.digest}});
+  if(result.modifiedCount!==1)return res.status(409).json({success:false,message:'Recovery code changed. Try again.'});
+  res.json({success:true,recoveryCode:next.code});
+}));
+
+// Google authorization code flow uses an independent client, fixed callback, openid-only scope,
+// server-generated state/nonce and PKCE, and a short-lived HttpOnly Lax transaction cookie.
+const googleTransactionOptions={httpOnly:true,secure:config.isProd,sameSite:'lax',path:'/api/auth/shopper/google',maxAge:10*60*1000};
+const googleStateIssuer='fashion-shopper-oauth',googleStateAudience='shopper-google-callback';
+const getPortfolioGoogle=()=> config.portfolioGoogle && new OAuth2Client(config.portfolioGoogle.clientId,config.portfolioGoogle.clientSecret,config.portfolioGoogle.redirectUri);
+const googleStateKey=()=>crypto.createHmac('sha256',config.portfolioGoogle.identityKey).update('fashion-google-state-v1').digest();
+const challengeDigest=state=>crypto.createHash('sha256').update(state).digest('hex');
+async function providerDeadline(promise){
+  let timer;
+  try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Google request timeout')),10000);timer.unref?.()})]);}
+  finally{clearTimeout(timer);}
+}
+
+function readCookie(req,key) {
+  const raw=(req.get('cookie')||'').split(';').map(s=>s.trim()).find(s=>s.startsWith(key+'='));
+  return raw ? decodeURIComponent(raw.slice(key.length+1)) : '';
+}
+router.post('/shopper/google/start',onlyShopperMode,validate(z.object({}).strict()),asyncHandler(async(req,res)=>{
+  const client=getPortfolioGoogle();
+  if(!client) return res.status(503).json({success:false,message:'Google sign-in is not configured.'});
+  const verifier=crypto.randomBytes(32).toString('base64url'),state=crypto.randomBytes(32).toString('base64url'),nonce=crypto.randomBytes(32).toString('base64url');
+  const challenge=crypto.createHash('sha256').update(verifier).digest('base64url');
+  const Challenge=require('../models/ShopperGoogleChallenge');
+  await Challenge.create({_id:challengeDigest(state),expiresAt:new Date(Date.now()+10*60*1000)});
+  const signed=jwt.sign({verifier,state,nonce},googleStateKey(),{algorithm:'HS256',issuer:googleStateIssuer,audience:googleStateAudience,expiresIn:'10m'});
+  res.cookie('fc_google_tx',signed,googleTransactionOptions);
+  const url=client.generateAuthUrl({scope:['openid'],state,nonce,code_challenge:challenge,code_challenge_method:'S256',prompt:'select_account'});
+  res.json({success:true,url});
+}));
+router.get('/shopper/google/callback',asyncHandler(async(req,res)=>{
+  const client=getPortfolioGoogle();
+  if(!config.portfolioDemo||!client) return res.status(404).json({success:false,message:'Google sign-in unavailable.'});
+  const failed=()=>res.redirect(303,'/auth?google=failed');
+  res.clearCookie('fc_google_tx',{...googleTransactionOptions,maxAge:undefined});
+  res.set('Referrer-Policy','no-referrer');
+  try {
+    if(typeof req.query.code!=='string'||req.query.code.length>4096||typeof req.query.state!=='string'||req.query.state.length!==43||req.query.error)return failed();
+    const tx=jwt.verify(readCookie(req,'fc_google_tx'),googleStateKey(),{algorithms:['HS256'],issuer:googleStateIssuer,audience:googleStateAudience});
+    if(tx.state!==req.query.state||typeof tx.verifier!=='string'||typeof tx.nonce!=='string')return failed();
+    const used=await require('../models/ShopperGoogleChallenge').findOneAndDelete({_id:challengeDigest(tx.state),expiresAt:{$gt:new Date()}});
+    if(!used)return failed();
+    const {tokens}=await providerDeadline(client.getToken({code:req.query.code,codeVerifier:tx.verifier,redirect_uri:config.portfolioGoogle.redirectUri}));
+    const ticket=await providerDeadline(client.verifyIdToken({idToken:tokens.id_token,audience:config.portfolioGoogle.clientId}));
+    const p=ticket.getPayload();
+    if(!p||!['accounts.google.com','https://accounts.google.com'].includes(p.iss)||p.aud!==config.portfolioGoogle.clientId||
+      !Number.isFinite(p.exp)||p.exp<=Date.now()/1000||p.nonce!==tx.nonce||typeof p.sub!=='string'||p.sub.length<1||p.sub.length>255)return failed();
+    // Use a domain-separated HMAC. Do not read/store email, name, avatar or provider tokens.
+    const digest=crypto.createHmac('sha256',config.portfolioGoogle.identityKey).update('fashion-google-subject-v1\0'+p.sub).digest('hex');
+    let user=await User.findOne({shopperGoogleDigest:digest,authProvider:'google',role:'user'});
+    if(!user){
+      try{
+        user=await User.create({name:'Shopper',email:'shopper-'+crypto.randomBytes(6).toString('hex')+shopperEmailSuffix,shopperGoogleDigest:digest,authProvider:'google',role:'user',demoExpiresAt:new Date(Date.now()+shopperLifetime)});
+      } catch(error){
+        if(error.code!==11000)throw error;
+        user=await User.findOne({shopperGoogleDigest:digest,authProvider:'google',role:'user'});
+      }
+    }
+    if(!user||!shopperHandleOf(user)||!user.demoExpiresAt||user.demoExpiresAt<=new Date())return failed();
+    sessionToken(res,user);
+    return res.redirect(303,'/profile');
+  } catch {return failed();}
 }));
 
 router.post('/register', blockDemo, validate(z.object({

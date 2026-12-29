@@ -60,3 +60,12 @@ Render → *Settings → Custom Domains*, add the DNS records it shows, then add
 - [ ] `STORE_*` details filled in (they appear on Contact, Footer, Policies)
 - [ ] Read the Terms / Privacy / Shipping & Returns pages and adjust wording to your shop's real policy (they are sensible defaults, not legal advice)
 - [ ] Placed a test COD order and a test online order end to end
+
+### Shopper password recovery and optional Google sign-in
+The isolated shopper signup returns a one-time, randomly generated password recovery code; only its digest is stored. Save it securely along with the shopper ID. Existing local shoppers can create or replace a code after re-entering their current password. Password reset consumes the current code atomically, issues a replacement and revokes old sessions. Expired accounts cannot be recovered. No email is collected or sent.
+Google OAuth is disabled unless ALL independent credentials are configured on the isolated service:
+- `PORTFOLIO_GOOGLE_CLIENT_ID` for the separate OAuth web client
+- `PORTFOLIO_GOOGLE_CLIENT_SECRET` (server environment only)
+- `PORTFOLIO_GOOGLE_IDENTITY_KEY` stable, random at least 32 bytes; keep separate from JWT and OAuth credentials
+- `PORTFOLIO_GOOGLE_REDIRECT_URI` exactly `https://fashion-collections-portfolio.onrender.com/api/auth/shopper/google/callback` (register exact URI in Google Cloud and ensure the origin is in CLIENT_URL/RENDER_EXTERNAL_URL).
+Only `openid` is requested. The code flow uses PKCE, state and nonce; server verifies the ID token. Only a server-keyed digest of the stable subject is retained; no Google email/profile/provider token is stored. No real checkout or contact integrations are enabled. Google OAuth requires an independently authorized and configured provider client; local tests mock the provider, not evidence of a live Google login. The Google option is not rendered unless configured.
