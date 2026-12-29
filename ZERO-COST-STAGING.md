@@ -14,6 +14,7 @@ npm ci --ignore-scripts --prefix backend
 node --test backend/tests/staging-rehearsal.integration.cjs
 npm test --prefix backend
 npm ci --ignore-scripts --prefix frontend
+$env:VITE_API_URL='/api'
 npm run build --prefix frontend
 ```
 
@@ -36,3 +37,13 @@ The equivalent Git, npm and Node commands also work in Bash on supported operati
 **Simulated components:** provider order/capture/refund responses and Google ID-token claims; Brevo request acceptance captured in a private in-memory outbox. No real card/UPI flow, provider API call, payment settlement, web-domain OAuth verification, email delivery, carrier fulfilment, public HTTPS browser test, or end-to-end vendor sandbox. Do not advertise these as provider-verified. The production live-key and merchant activation guards have not been relaxed. The test uses a randomly generated *format-only* fixture identifier and replaces the provider factory before importing the server; it blocks nonlocal HTTP/HTTPS and actual mail delivery. Never copy its fixture settings into Render, Atlas, a real deployment or a browser.
 
 Existing canonical resume demo and prior production candidate are unchanged. The branch intentionally contains test and documentation changes only. For later provider integration, use a separate, authorized provider account/namespace, secure secrets, and provider-approved sandbox first; do not disable the production live-key gate.
+
+## Optional interactive storefront practice (separate from the production-route test)
+
+After running the build above, run:
+
+```powershell
+node backend/scripts/local-portfolio-preview.cjs
+```
+
+Open http://127.0.0.1:4179 on your own computer. Browse the fictional catalogue, create a local shopper ID with a fictional password, open the recovery form, add to cart, and use **order preview**. Ctrl+C stops the local app and discards the database. Do not enter real personal information. This deliberately uses portfolio mode and does **not** turn on the production Razorpay CDN checkout, email transport, real profile claims or Google sign-in. The separate automated rehearsal above exercises those backend integration paths with synthetic providers. The preview launcher is not a script to run on Render, a shared host or a public tunnel.
