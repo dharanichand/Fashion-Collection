@@ -24,7 +24,7 @@ jobs:
       - name: Full API and catalogue regression suite
         run: npm test --prefix backend
       - name: Disposable MongoDB transaction integration tests
-        run: node --test backend/tests/order-transaction.integration.cjs backend/tests/shopper-auth.integration.cjs
+        run: node --test --test-concurrency=1 backend/tests/order-transaction.integration.cjs backend/tests/shopper-auth.integration.cjs backend/tests/portfolio-database.integration.cjs backend/tests/live-store.integration.cjs
         env:
           MONGOMS_VERSION: '7.0.24'
       - name: Build the storefront

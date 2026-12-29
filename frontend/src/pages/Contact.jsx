@@ -7,7 +7,7 @@ export default function Contact() {
   const { store, portfolioDemo } = useStore();
   const wa = waLink(store, `Hi ${store.name}, I have a question.`);
   const items = [
-    wa && { Icon: MessageCircle, label: 'WhatsApp (fastest)', text: 'Chat with us', href: wa },
+    wa && { Icon: MessageCircle, label: 'WhatsApp', text: 'Chat with us', href: wa },
     store.phone && { Icon: Phone, label: 'Call', text: store.phone, href: `tel:${store.phone.replace(/\s/g, '')}` },
     store.email && { Icon: Mail, label: 'Email', text: store.email, href: `mailto:${store.email}` },
     store.instagram && { Icon: Instagram, label: 'Instagram', text: 'Follow our latest designs', href: store.instagram },
@@ -24,7 +24,7 @@ export default function Contact() {
       {portfolioDemo ? (
         <><p><strong>Fashion Collections Atelier</strong></p>
           <p>For questions about designs, sizing or jewellery care, our business contact details are listed below. These are placeholders; enquiries and retail services are not available yet.</p></>
-      ) : <p>Questions about a design, size, colour or your order? We usually reply the same day.</p>}
+      ) : <p>Questions about a design, size, colour or your order? Use the verified store contact details below.</p>}
       <div style={{ display: 'grid', gap: '1rem', marginTop: '1.5rem' }}>
         {contactItems.length === 0 && <p>Contact details will be added soon.</p>}
         {contactItems.map(({ Icon, label, text, href }) => {

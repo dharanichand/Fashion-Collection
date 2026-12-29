@@ -9,17 +9,18 @@ const logoImg = '/fashion-logo-transparent.png';
 
 export default function AuthPage() {
   const [mode, setMode] = useState('login');
-  const [form, setForm] = useState({ name: '', email: '', password: '', phone: '', handle: '', confirmation: '', recoveryCode:'' });
+  const [form, setForm] = useState({ name: '', email: '', password: '', phone: '', handle: '', confirmation: '', recoveryCode:'', accountCode:'' });
   const [resetResult,setResetResult]=useState(null);
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState('');
+  const [mailMessage,setMailMessage]=useState('');
   const { login, showToast } = useApp();
   const navigate = useNavigate();
   const location = useLocation();
-  const { googleClientId, shopperGoogleEnabled, portfolioDemo, loaded, configError } = useStore();
-  const googleConfigured = Boolean(googleClientId || (import.meta.env.VITE_GOOGLE_CLIENT_ID && import.meta.env.VITE_GOOGLE_CLIENT_ID !== 'your_google_client_id_here'));
+  const { googleClientId, shopperGoogleEnabled, accountMailEnabled, portfolioDemo, loaded, configError } = useStore();
+  const googleConfigured = Boolean(googleClientId);
 
   const update = (k, v) => { setForm(f => ({ ...f, [k]: v })); setError(''); };
 
@@ -48,7 +49,8 @@ export default function AuthPage() {
     }
   };
 
-  const switchMode = m => {setMode(m);setError('');setResetResult(null);setForm(f=>({...f,password:'',confirmation:'',recoveryCode:''}));};
+  const switchMode = m => {setMode(m);setError('');setMailMessage('');setResetResult(null);setForm(f=>({...f,password:'',confirmation:'',recoveryCode:'',accountCode:''}));};
+  const requestAccountCode=async()=>{setLoading(true);setError('');setMailMessage('');try{const {data}=await authAPI.requestAccountCode(form.email,mode==='recover'?'reset':'register');setMailMessage(data.message);}catch(e){setError(e.response?.data?.message||'Could not request a code. Try again.');}finally{setLoading(false);}};
   const startShopperGoogle = async () => {
     setGoogleLoading(true);setError('');
     try{
@@ -80,9 +82,14 @@ export default function AuthPage() {
           replace:true, state:mode === 'register' ? { continueTo:location.state?.from || '/shop', created:true } : undefined
         });
       } else {
+        if(accountMailEnabled && mode!=='login'&&form.password!==form.confirmation){setError('Passwords do not match.');return;}
+        if(mode==='recover'){
+          await authAPI.resetPassword(form.email,form.accountCode,form.password);
+          switchMode('login');showToast('Password reset. Sign in with your new password.','success');return;
+        }
         const res = mode === 'login'
           ? await authAPI.login({ email: form.email, password: form.password })
-          : await authAPI.register({ name:form.name,email:form.email,password:form.password,phone:form.phone });
+          : await authAPI.register({ name:form.name,email:form.email,password:form.password,phone:form.phone,...(accountMailEnabled?{accountCode:form.accountCode}:{}) });
         finishLogin(res.data);
       }
     } catch (err) {
@@ -195,7 +202,7 @@ export default function AuthPage() {
             {[[ 'login', 'Sign In' ], [ 'register', 'Create Account' ]].map(([m, label]) => (
               <button
                 key={m}
-                onClick={() => { setMode(m); setError(''); }}
+                onClick={() => switchMode(m)}
                 style={{
                   flex: 1, padding: '0.7rem', border: 'none', cursor: 'pointer',
                   background: mode === m ? 'var(--gold)' : 'transparent',
@@ -211,10 +218,10 @@ export default function AuthPage() {
           </div>
 
           <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.6rem', marginBottom: '0.5rem', textAlign: 'center' }}>
-            {mode === 'login' ? 'Welcome Back' : 'Join Us'}
+            {mode==='recover'?'Reset password':mode === 'login' ? 'Welcome Back' : 'Join Us'}
           </h2>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', textAlign: 'center', marginBottom: '2rem' }}>
-            {mode === 'login' ? 'Sign in to your account' : 'Create your account to start shopping'}
+            {mode==='recover'?'Request an email code and choose a new password.':mode === 'login' ? 'Sign in to your account' : 'Create your account to start shopping'}
           </p>
 
           {error && (
@@ -224,7 +231,7 @@ export default function AuthPage() {
           )}
 
           <div style={{ marginBottom: '1.4rem' }}>
-            {googleConfigured ? (
+            {googleConfigured && mode!=='recover' ? (
               <GoogleLogin
                 width="100%"
                 size="large"
@@ -293,8 +300,14 @@ export default function AuthPage() {
               </div>
             </div>
 
+            {accountMailEnabled && mode!=='login' && <div className="input-group">
+              <button type="button" className="btn btn-outline" onClick={requestAccountCode} disabled={loading||!form.email}>Request email code</button>
+              {mailMessage&&<p role="status">{mailMessage}</p>}
+              <label htmlFor="account-mail-code" className="input-label">Email code</label>
+              <input id="account-mail-code" className="input" type="password" required maxLength={43} autoComplete="one-time-code" value={form.accountCode} onChange={e=>update('accountCode',e.target.value)}/>
+            </div>}
             <div className="input-group">
-              <label className="input-label">Password</label>
+              <label className="input-label">{mode==='recover'?'New password':'Password'}</label>
               <div className="input-icon" style={{ position: 'relative' }}>
                 <Lock size={15} className="icon" />
                 <input
@@ -316,20 +329,26 @@ export default function AuthPage() {
               </div>
             </div>
 
+            {accountMailEnabled && mode!=='login'&&<div className="input-group">
+              <label htmlFor="account-password-confirm" className="input-label">Confirm password</label>
+              <input id="account-password-confirm" type="password" className="input" minLength={12} maxLength={72} autoComplete="new-password" required value={form.confirmation} onChange={e=>update('confirmation',e.target.value)}/>
+            </div>}
             <button
               type="submit"
               className="btn btn-primary"
               style={{ width: '100%', marginTop: '0.5rem', padding: '1rem' }}
               disabled={loading || googleLoading}
             >
-              {loading ? 'Please wait...' : (mode === 'login' ? 'Sign In' : 'Create Account')}
+              {loading ? 'Please wait...' : (mode==='recover'?'Reset password':mode === 'login' ? 'Sign In' : 'Create Account')}
             </button>
           </form>
 
+          {mode==='login'&&accountMailEnabled&&<button type="button" className="btn btn-ghost" onClick={()=>switchMode('recover')}>Forgot password?</button>}
+          {mode==='recover'&&<button type="button" className="btn btn-ghost" onClick={()=>switchMode('login')}>Back to sign in</button>}
           {mode === 'login' && (
             <p style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
               Don't have an account?{' '}
-              <button onClick={() => setMode('register')} style={{ color: 'var(--gold)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'var(--font-body)' }}>
+              <button onClick={() => switchMode('register')} style={{ color: 'var(--gold)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'var(--font-body)' }}>
                 Create one
               </button>
             </p>

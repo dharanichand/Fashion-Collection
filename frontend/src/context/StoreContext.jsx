@@ -11,6 +11,7 @@ const DEFAULTS = {
   configError: false,
   googleClientId: null,
   shopperGoogleEnabled: false,
+  accountMailEnabled: false,
   uploadEnabled: false,
 };
 

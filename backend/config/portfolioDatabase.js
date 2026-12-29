@@ -34,4 +34,4 @@ function assertPortfolioDatabase(config) {
   if (problems.length) throw new Error(problems.join('; '));
 }
 
-module.exports = { portfolioDatabaseProblems, assertPortfolioDatabase };
+module.exports = { portfolioDatabaseProblems, assertPortfolioDatabase, uriDatabaseName };

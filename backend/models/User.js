@@ -29,8 +29,9 @@ const userSchema = new mongoose.Schema({
   avatar: String,
   googleId: {
     type: String,
-    sparse: true
+    sparse: true, unique: true
   },
+  emailVerifiedAt: Date,
   authProvider: {
     type: String,
     enum: ['local', 'google'],

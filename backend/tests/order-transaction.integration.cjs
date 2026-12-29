@@ -97,7 +97,7 @@ test('durable captured event arrives before local provider link; refund webhook 
    refundCalls++;
    const early=await events.persist({key:'fake-refund-key',type:'refund.processed',paymentId:pid,refundId:rid});
    assert.equal(await events.processEvent(early,{provider}),true);
-   return {id:rid,status:'pending'};
+   return {...refundRecord,status:'pending'};
  }},refunds:{fetch:async()=>refundRecord}};
  assert.equal(await events.processEvent(capture,{provider}),false);
  const waiting=await Event.findById(capture._id);assert.equal(waiting.status,'pending');
@@ -125,3 +125,14 @@ test('COD settlement timestamp is idempotent and Google-only password change is 
 
 // Keep the namespace isolation regression in the same disposable CI entry point.
 require('./portfolio-database.integration.cjs');
+
+test('ambiguous or mismatched refund response never marks payment refunded and is not retried',async()=>{
+ const user=await User.create({name:'Synthetic gateway fixture',email:randomUUID()+'@example.test',password:'Fixtureonly123!'});
+ const pid='pay_fixture_refund_mismatch';
+ const order=await Order.create({user:user._id,shippingAddress:address,items:[],subtotal:100,totalAmount:100,paymentMethod:'razorpay',paymentInfo:{status:'refund_pending',razorpayPaymentId:pid},orderStatus:'cancelled'});
+ let calls=0;
+ const provider={payments:{refund:async()=>{calls++;return {id:'rfnd_wrong',payment_id:pid,amount:10,currency:'INR',status:'processed',receipt:order.orderNumber}}}};
+ const {startRefund}=require('../lib/orders');
+ const first=await startRefund(order,provider);assert.equal(first.paymentInfo.status,'refund_pending');assert.equal(first.paymentInfo.refundId,undefined);assert.match(first.adminNotes,/uncertain/);
+ const second=await startRefund(order,provider);assert.equal(second.paymentInfo.status,'refund_pending');assert.equal(calls,1);
+});

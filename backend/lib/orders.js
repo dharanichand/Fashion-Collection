@@ -121,6 +121,13 @@ async function confirmCapturedPayment(order, paymentId, rz=getRazorpay()) {
   }
   return payment;
 }
+function verifiedRefund(order, refund) {
+  return !!refund && typeof refund.id==='string' && /^[A-Za-z0-9_-]{1,128}$/.test(refund.id) &&
+    refund.payment_id===order.paymentInfo.razorpayPaymentId && refund.currency==='INR' &&
+    refund.amount===Math.round(order.totalAmount*100) &&
+    (refund.receipt===order.orderNumber||refund.notes?.order===order.orderNumber) &&
+    ['processed','pending'].includes(refund.status);
+}
 // Never repeat an ambiguous provider refund request automatically. A manual
 // reconciliation is required if the request failed after being transmitted.
 async function startRefund(order, rz=getRazorpay()) {
@@ -135,7 +142,10 @@ async function startRefund(order, rz=getRazorpay()) {
       amount: Math.round(claim.totalAmount * 100), notes: { order: claim.orderNumber },
       receipt: claim.orderNumber
     }));
-    await Order.updateOne({ _id: claim._id, 'paymentInfo.status': 'refund_pending' }, {
+    // A successful HTTP response is not proof that the correct payment/amount was refunded.
+    if(!verifiedRefund(claim,refund))throw new Error('Provider refund response did not match local order');
+    await Order.updateOne({ _id: claim._id, 'paymentInfo.status': 'refund_pending',
+      $or:[{'paymentInfo.refundId':refund.id},{'paymentInfo.refundId':{$exists:false}}] }, {
       $set: { 'paymentInfo.refundId': refund.id,
         ...(refund.status === 'processed' ? { 'paymentInfo.status': 'refunded' } : {}) }
     });
@@ -194,4 +204,4 @@ async function cancelOrder(order, { reason, by }) {
   });
   return done.paymentInfo.status === 'refund_pending' ? startRefund(done) : done;
 }
-module.exports = { HttpError, priceCart, deductStock, restoreItems, createOrderDoc, finalizePaidOrder, cancelOrder, transaction, customerOrder, startRefund, recordMovement };
+module.exports = { HttpError, priceCart, deductStock, restoreItems, createOrderDoc, finalizePaidOrder, cancelOrder, transaction, customerOrder, startRefund, verifiedRefund, recordMovement };

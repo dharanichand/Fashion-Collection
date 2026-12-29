@@ -7,10 +7,10 @@ import ErrorBoundary from './components/ErrorBoundary.jsx'
 import './atelier.css'
 import './index.css'
 
-// Google client id comes from the backend config (or VITE_GOOGLE_CLIENT_ID as a fallback)
+// Google client id comes only from the validated backend configuration.
 const GoogleWrap = ({ children }) => {
   const { googleClientId, portfolioDemo, loaded, configError } = useStore()
-  const id = googleClientId || import.meta.env.VITE_GOOGLE_CLIENT_ID
+  const id = googleClientId
   // Isolated shopper mode uses a redirect-based OIDC flow; do not load an external
   // Google script in that mode or before the backend configuration is known.
   if (!loaded || configError || portfolioDemo || !id) return children

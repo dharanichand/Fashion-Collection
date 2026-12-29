@@ -4,6 +4,9 @@ const express = require('express');
 const jwt = require('jsonwebtoken');
 const { OAuth2Client } = require('google-auth-library');
 const User = require('../models/User');
+const MailChallenge=require('../models/AccountMailChallenge');
+const accountMail=require('../lib/accountMail');
+const {transaction}=require('../lib/orders');
 const { protect } = require('../middleware/auth');
 const { config } = require('../config/env');
 const asyncHandler = require('../lib/asyncHandler');
@@ -41,7 +44,7 @@ router.post('/demo', asyncHandler(async (req, res) => {
 const blockDemo = (req, res, next) => config.portfolioDemo
   ? res.status(403).json({ success: false, message: 'Use the shopper sign-in or guest option; personal information is not collected.' }) : next();
 
-const email = z.string().trim().toLowerCase().email('Enter a valid email');
+const email = z.string().trim().toLowerCase().max(254).email('Enter a valid email');
 const password = z.string().min(8, 'Password must be at least 8 characters').max(100).refine(v=>Buffer.byteLength(v)<=72,'Password must be at most 72 UTF-8 bytes');
 
 // A separate, pseudonymous registration never unblocks real-account routes.
@@ -173,23 +176,69 @@ router.get('/shopper/google/callback',asyncHandler(async(req,res)=>{
   } catch {return failed();}
 }));
 
+// Real-store accounts are created only after control of the address is proved.
+// Requests have a generic response and a durable per-address cooldown; no provider
+// response, raw code, email address or user identity is ever logged or returned.
+const actualAccountCode=z.string().trim().regex(/^[A-Za-z0-9_-]{43}$/,'Enter the code from your email');
+const onlyLiveMail=(req,res,next)=>accountMail.eligible() ? next() : res.status(404).json({success:false,message:'Not found'});
+router.post('/request-account-code', onlyLiveMail, validate(z.object({email,purpose:z.enum(['register','reset'])}).strict()), asyncHandler(async (req,res)=>{
+  const {email,purpose}=req.body;
+  const answer=()=>res.status(202).json({success:true,message:'If this address is eligible, check your inbox for a code. It may take a few minutes.'});
+  const user=await User.findOne({email}).select('_id role authProvider tokenVersion emailVerifiedAt');
+  if(purpose==='register'&&user || purpose==='reset'&&(!user||user.role!=='user'||user.authProvider!=='local'||!user.emailVerifiedAt))return answer();
+  const now=new Date(),code=accountMail.makeCode();
+  try {
+    const claimed=await MailChallenge.findOneAndUpdate({email,purpose,requestedAt:{$lte:new Date(+now-60000)}},
+      {$set:{digest:accountMail.digest(code),requestedAt:now,expiresAt:new Date(+now+15*60*1000),...(user?{userId:user._id,tokenVersion:user.tokenVersion||0}:{})}},
+      {upsert:true,new:true});
+    if(claimed)try{await accountMail.sendCode({email,code,purpose});}catch{console.error('Account mail acceptance unavailable');}
+  }catch(e){if(e.code!==11000)throw e;}
+  return answer();
+}));
+
 router.post('/register', blockDemo, validate(z.object({
   name: z.string().trim().min(2, 'Enter your name').max(80),
   email, password,
   phone: phone.optional().or(z.literal('')),
+  accountCode:actualAccountCode.optional()
 })), asyncHandler(async (req, res) => {
-  const { name, email, password, phone } = req.body;
-  if (await User.findOne({ email })) {
-    return res.status(400).json({ success: false, message: 'Email already registered. Please log in.' });
+  const { name, email, password, phone, accountCode } = req.body;
+  let user;
+  if(config.isProd) {
+    if(!accountMail.eligible()||!accountCode)return res.status(400).json({success:false,message:'Verify your email to create an account.'});
+    if(Buffer.byteLength(password)<12)return res.status(400).json({success:false,message:'Use a password of at least 12 characters.'});
+    user=await transaction(async session=>{
+      const challenge=await MailChallenge.findOneAndDelete({email,purpose:'register',digest:accountMail.digest(accountCode),expiresAt:{$gt:new Date()}}).session(session);
+      if(!challenge)return null;
+      return (await User.create([{name,email,password,phone:phone||undefined,authProvider:'local',emailVerifiedAt:new Date()}],{session}))[0];
+    });
+    if(!user)return res.status(400).json({success:false,message:'Invalid or expired verification code.'});
+  }else{
+    if(await User.findOne({email}))return res.status(400).json({success:false,message:'Email already registered. Please log in.'});
+    user=await User.create({name,email,password,phone:phone||undefined,authProvider:'local'});
   }
-  const user = await User.create({ name, email, password, phone: phone || undefined, authProvider: 'local' });
   res.status(201).json({ success: true, message: 'Account created', token: sessionToken(res,user), user: safeUser(user) });
+}));
+
+router.post('/reset-password',onlyLiveMail,validate(z.object({email,accountCode:actualAccountCode,newPassword:shopperPassword}).strict()),asyncHandler(async(req,res)=>{
+  const {email,accountCode,newPassword}=req.body, hash=await bcrypt.hash(newPassword,12);
+  const changed=await transaction(async session=>{
+    const challenge=await MailChallenge.findOne({email,purpose:'reset',digest:accountMail.digest(accountCode),expiresAt:{$gt:new Date()}}).session(session);
+    if(!challenge)return false;
+    const result=await User.updateOne({_id:challenge.userId,email,role:'user',authProvider:'local',emailVerifiedAt:{$exists:true},tokenVersion:challenge.tokenVersion},{$set:{password:hash},$inc:{tokenVersion:1}},{session});
+    if(result.modifiedCount!==1)return false;
+    await MailChallenge.deleteOne({_id:challenge._id},{session});
+    return true;
+  });
+  if(!changed)return res.status(400).json({success:false,message:'Invalid or expired recovery code.'});
+  res.clearCookie('fc_session',{...cookieOptions,maxAge:undefined});
+  res.json({success:true,message:'Password reset. Sign in using your new password.'});
 }));
 
 router.post('/login', blockDemo, validate(z.object({ email, password: z.string().min(1).max(100) })),
   asyncHandler(async (req, res) => {
     const user = await User.findOne({ email: req.body.email }).select('+password');
-    if (!user || !(await user.comparePassword(req.body.password))) {
+    if (!user || (config.isProd && user.role==='user' && !user.emailVerifiedAt) || !(await user.comparePassword(req.body.password))) {
       return res.status(401).json({ success: false, message: 'Invalid email or password' });
     }
     res.json({ success: true, message: 'Login successful', token: sessionToken(res,user), user: safeUser(user) });
@@ -201,24 +250,27 @@ router.post('/google', blockDemo, validate(z.object({ credential: z.string().min
   }
   let payload;
   try {
-    const ticket = await googleClient.verifyIdToken({ idToken: req.body.credential, audience: config.googleClientId });
+    const ticket = await providerDeadline(googleClient.verifyIdToken({ idToken: req.body.credential, audience: config.googleClientId }));
     payload = ticket.getPayload();
   } catch (e) {
     return res.status(401).json({ success: false, message: 'Google login failed. Please try again.' });
   }
-  if (!payload?.email || !payload.email_verified) {
+  if (!payload?.email || !payload.email_verified || typeof payload.sub!=='string' || !payload.sub || payload.sub.length>255) {
     return res.status(401).json({ success: false, message: 'Google email is not verified' });
   }
   const mail = payload.email.toLowerCase();
+  const priorSubject=await User.findOne({googleId:payload.sub});
+  if(priorSubject&&priorSubject.email!==mail)return res.status(409).json({success:false,message:'Google account email changed. Contact support to recover access securely.'});
   let user = await User.findOne({ email: mail });
   if (user) {
     if (!user.googleId || user.googleId !== payload.sub) return res.status(409).json({success:false,message:'Sign in using the original account method. Contact support to link this Google account securely.'});
   } else {
     user = await User.create({
       name: payload.name || mail.split('@')[0], email: mail,
-      googleId: payload.sub, avatar: payload.picture, authProvider: 'google',
+      googleId: payload.sub, avatar: payload.picture, authProvider: 'google', emailVerifiedAt:new Date(),
     });
   }
+  if(config.isProd&&!user.emailVerifiedAt){user.emailVerifiedAt=new Date();await user.save();}
   res.json({ success: true, message: 'Google login successful', token: sessionToken(res,user), user: safeUser(user) });
 }));
 

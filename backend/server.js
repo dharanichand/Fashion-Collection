@@ -51,6 +51,8 @@ const limiter = (windowMin, max, message) => rateLimit({
 app.use('/api', limiter(15, 600, 'Too many requests. Please slow down.'));
 app.use('/api/auth/login', limiter(15, 15, 'Too many login attempts. Try again in 15 minutes.'));
 app.use('/api/auth/register', limiter(60, 15, 'Too many sign-ups from this network. Try again later.'));
+app.use('/api/auth/request-account-code',limiter(60,8,'Too many account email requests. Try again later.'));
+app.use('/api/auth/reset-password',limiter(15,10,'Too many recovery attempts. Try again later.'));
 app.use('/api/auth/demo', limiter(60, 20, 'Too many guest sessions from this network. Try again later.'));
 app.use('/api/auth/shopper/register', limiter(60, 10, 'Too many account creations from this network. Try again later.'));
 app.use('/api/auth/shopper/login', limiter(15, 15, 'Too many login attempts. Try again in 15 minutes.'));
@@ -93,6 +95,7 @@ const start = async () => {
   await connectDB();
   await Promise.all([require('./models/User').init(),require('./models/Product').init(),require('./models/Order').init(),require('./models/StockMovement').init(),require('./models/PaymentEvent').init()]);
   if(config.portfolioGoogle)await require('./models/ShopperGoogleChallenge').init();
+  if(config.accountMailEnabled)await require('./models/AccountMailChallenge').init();
   // First run on a developer machine: load demo products so the shop is not empty.
   // (Never in production — add real products from /admin there.)
   if (config.portfolioDemo) {

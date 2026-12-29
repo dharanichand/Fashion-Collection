@@ -4,6 +4,7 @@ const mongoose = require('mongoose');
 const Order = require('../models/Order');
 const { protect } = require('../middleware/auth');
 const { config } = require('../config/env');
+const {serviceablePincode}=require('../config/liveStore');
 const asyncHandler = require('../lib/asyncHandler');
 const { validate, z, phone, pincode } = require('../lib/validate');
 const { getRazorpay, razorpayErrorMessage,withProviderDeadline } = require('../lib/razorpay');
@@ -46,6 +47,7 @@ router.post('/checkout', validate(checkoutSchema), asyncHandler(async (req, res)
   if (config.portfolioDemo && paymentMethod !== 'cod') throw new HttpError(400, 'Only simulated Cash on Delivery is available.');
   if (!config.portfolioDemo && (!checkoutKey || expectedTotal === undefined)) throw new HttpError(400, 'Re-quote the cart and provide a checkout key.');
   const shippingAddress = config.portfolioDemo ? demoAddress : req.body.shippingAddress;
+  if(!serviceablePincode(config,shippingAddress.pincode))throw new HttpError(400,'Delivery is not available to this pincode.');
   const notes = config.portfolioDemo ? undefined : req.body.notes;
   const fingerprint = crypto.createHash('sha256').update(JSON.stringify({
     items: req.body.items, paymentMethod, expectedTotal, shippingAddress, notes
@@ -98,6 +100,9 @@ router.post('/checkout', validate(checkoutSchema), asyncHandler(async (req, res)
       const providerOrder = await withProviderDeadline(()=>rz.orders.create({ amount:Math.round(order.totalAmount * 100),
         currency:'INR', receipt:order.orderNumber,
         notes:{ localOrderId:String(order._id) } }));
+      if(!providerOrder||typeof providerOrder.id!=='string'||!/^order_[A-Za-z0-9_-]+$/.test(providerOrder.id)||
+        providerOrder.currency!=='INR'||providerOrder.amount!==Math.round(order.totalAmount*100)||providerOrder.receipt!==order.orderNumber||
+        providerOrder.status!=='created')throw new Error('Provider order response did not match local order');
       order = await Order.findOneAndUpdate({ _id:order._id, providerInit:'creating' }, {
         $set:{providerInit:'ready','paymentInfo.razorpayOrderId':providerOrder.id}
       }, {new:true});

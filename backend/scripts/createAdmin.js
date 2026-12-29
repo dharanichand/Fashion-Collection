@@ -4,6 +4,7 @@
 const mongoose = require('mongoose');
 const { config, validate } = require('../config/env');
 const User = require('../models/User');
+const connectDB=require('../config/db');
 
 (async () => {
   validate();
@@ -14,7 +15,12 @@ const User = require('../models/User');
   const name = a3 || process.env.ADMIN_NAME || 'Store Owner';
   if (!email) { console.error('Provide an email (ADMIN_EMAIL or first argument).'); process.exit(1); }
 
-  await mongoose.connect(config.mongoUri);
+  await connectDB();
+  if(config.isProd){
+    if(a2)throw new Error('Pass ADMIN_PASSWORD using the private environment, not shell arguments');
+    if(!password||Buffer.byteLength(password)<16||Buffer.byteLength(password)>72)throw new Error('Production admin password must be 16–72 UTF-8 bytes');
+    if(await User.exists({email}))throw new Error('Production admin email already exists; review the account before any promotion');
+  }
   let user = await User.findOne({ email }).select('+password');
   if (user) {
     user.role = 'admin';
@@ -24,7 +30,7 @@ const User = require('../models/User');
   } else {
     if (!password || password.length < 8) throw new Error('Provide a password of 8+ characters (ADMIN_PASSWORD or second argument).');
     await User.create({ name, email, password, role: 'admin', authProvider: 'local' });
-    console.log(`✅ Admin created: ${email}`);
+    console.log('✅ Admin created.');
   }
   process.exit(0);
-})().catch((e) => { console.error('❌', e.message); process.exit(1); });
+})().catch((e) => { console.error('Admin creation failed:', config.isProd?e.name:e.message); process.exit(1); });

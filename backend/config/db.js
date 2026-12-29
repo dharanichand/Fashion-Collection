@@ -2,13 +2,14 @@ const mongoose = require('mongoose');
 const { config } = require('./env');
 const { assertPortfolioDatabase } = require('./portfolioDatabase');
 const { initializePortfolioNamespace } = require('./portfolioNamespace');
+const { assertLiveStore, initializeLiveStoreNamespace } = require('./liveStore');
 
 // Provider error messages may contain a URI, host, username or database name.
 // Only fixed labels and numeric error codes are safe production diagnostics.
 const safeErrorNames = new Set(['Error', 'MongoError', 'MongoServerError', 'MongoParseError',
   'MongoInvalidArgumentError', 'MongoNetworkError', 'MongoNetworkTimeoutError',
   'MongoServerSelectionError', 'MongooseServerSelectionError', 'MongoCompatibilityError',
-  'MongoTopologyClosedError', 'PortfolioNamespaceError']);
+  'MongoTopologyClosedError', 'PortfolioNamespaceError','LiveStoreNamespaceError']);
 
 function redactedDiagnostic(error) {
   const name = safeErrorNames.has(error?.name) ? error.name : 'Error';
@@ -25,6 +26,7 @@ const connectDB = async () => {
   let stage = 'configuration';
   try {
     assertPortfolioDatabase(config);
+    assertLiveStore(config);
     // Use a raw connection first; Mongoose's automatic model collection/index
     // creation must not run against an existing unclassified namespace.
     if (config.portfolioDemo) {
@@ -42,15 +44,22 @@ const connectDB = async () => {
       stage = 'raw-client-close';
       await preflight.close();
     }
+    if (config.isProd && !config.portfolioDemo) {
+      stage='live-namespace-preflight';
+      const raw=new mongoose.mongo.MongoClient(config.mongoUri,{serverSelectionTimeoutMS:10000});
+      try{await raw.connect();await initializeLiveStoreNamespace(raw.db(config.liveStore.database),config);}
+      finally{await raw.close();}
+    }
     stage = 'mongoose-connect';
     mongoose.set('strictQuery', true);
-    const conn = await mongoose.connect(config.mongoUri, { serverSelectionTimeoutMS: 10000, ...(config.portfolioDemo ? { dbName: config.portfolioDb } : {}) });
+    const conn = await mongoose.connect(config.mongoUri, { serverSelectionTimeoutMS: 10000, ...(config.portfolioDemo ? { dbName: config.portfolioDb } : config.isProd ? {dbName:config.liveStore.database} : {}) });
     stage = 'mongoose-namespace-check';
     if (config.portfolioDemo && conn.connection.name !== config.portfolioDb) {
       await mongoose.disconnect();
       throw new Error('Portfolio connection refused an unexpected database.');
     }
-    console.log(`MongoDB connected: ${conn.connection.host}`);
+    if(config.isProd&&!config.portfolioDemo&&conn.connection.name!==config.liveStore.database){await mongoose.disconnect();throw new Error('Live store refused an unexpected database.');}
+    console.log('MongoDB connected');
     return conn;
   } catch (error) {
     console.error('MongoDB connection error: stage=' + stage, config.isProd ? redactedDiagnostic(error) : error.message);
