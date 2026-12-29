@@ -1,11 +1,13 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Heart, ShoppingBag, Trash2, X } from 'lucide-react';
+import { useStore } from '../context/StoreContext';
 import { useApp } from '../context/AppContext';
 
 export default function Wishlist() {
   const { wishlist, clearWishlist, removeFromWishlist, addToCart } = useApp();
   const navigate = useNavigate();
+  const { portfolioDemo } = useStore();
 
   return (
     <div className="wishlist-page">
@@ -58,7 +60,7 @@ export default function Wishlist() {
                     <button className="wishlist-title" onClick={() => navigate(`/product/${product._id}`)}>
                       {product.name}
                     </button>
-                    {product.material && <div className="product-material">{product.material}</div>}
+                    {product.material && <div className="product-material">{portfolioDemo ? product.material.replace(/ \(sample\)$/i,' style') : product.material}</div>}
                     <div className="product-price wishlist-price">
                       <span className="price-current">₹{product.price.toLocaleString('en-IN')}</span>
                       {product.originalPrice && <span className="price-original">₹{product.originalPrice.toLocaleString('en-IN')}</span>}

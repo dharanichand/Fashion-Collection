@@ -130,7 +130,7 @@ export default function ProductDetail() {
 
             <h1 className="display-md" style={{ marginBottom: '0.5rem' }}>{product.name}</h1>
             {product.variants?.length>1&&<div aria-label="Available variants"><p className="input-label">Size / variant</p><div style={{display:'flex',gap:'.5rem',flexWrap:'wrap'}}>{product.variants.map(v=><Link key={v._id} to={`/product/${v._id}`} aria-current={String(v._id)===String(product._id)?'page':undefined} className={`btn btn-outline${String(v._id)===String(product._id)?' active':''}`}>{v.variantLabel}{v.stock<=0?' · Sold out':''}</Link>)}</div></div>}
-            <p style={{color:'var(--text-muted)', fontSize:'0.85rem', marginBottom:'0.8rem'}}>SKU: {product.sku || product._id}{portfolioDemo && ' · Illustrative image and sample product'}</p>
+            <p style={{color:'var(--text-muted)', fontSize:'0.85rem', marginBottom:'0.8rem'}}>SKU: {product.sku || product._id}</p>
 
             <div className="price-tag" style={{ marginBottom: '1.5rem' }}>
               <span className="price-main">₹{product.price.toLocaleString('en-IN')}</span>
@@ -149,8 +149,8 @@ export default function ProductDetail() {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem 1.5rem', marginBottom: '2rem', padding: '1.25rem', background: 'var(--black-3)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)' }}>
                 {product.material && (
                   <div>
-                    <div style={{ fontSize: '0.68rem', letterSpacing: '0.1em', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '0.25rem' }}>Material</div>
-                    <div style={{ fontSize: '0.88rem', color: 'var(--off-white)' }}>{product.material}</div>
+                    <div style={{ fontSize: '0.68rem', letterSpacing: '0.1em', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '0.25rem' }}>{portfolioDemo ? 'Material style' : 'Material'}</div>
+                    <div style={{ fontSize: '0.88rem', color: 'var(--off-white)' }}>{portfolioDemo ? product.material.replace(/ \(sample\)$/i,'') : product.material}</div>
                   </div>
                 )}
                 {product.color?.length > 0 && (
@@ -232,9 +232,9 @@ export default function ProductDetail() {
             {/* Trust */}
             <div style={{ display: 'flex', gap: '1.5rem', flexWrap: 'wrap', padding: '1.25rem 0', borderTop: '1px solid var(--border)', marginTop: '0.5rem' }}>
               {[
-                [Shield, portfolioDemo ? 'Illustrative sample' : 'Quality checked'],
-                [Truck, portfolioDemo ? 'Simulated shipping' : `Free delivery above ₹${shipping.freeAbove}`],
-                [RefreshCw, portfolioDemo ? 'Sample order tracking' : `${store.returnDays}-day returns`]
+                [Shield, portfolioDemo ? 'Design details' : 'Quality checked'],
+                [Truck, portfolioDemo ? 'View checkout estimate' : `Free delivery above ₹${shipping.freeAbove}`],
+                [RefreshCw, portfolioDemo ? 'Order history' : `${store.returnDays}-day returns`]
               ].map(([Icon, text]) => (
                 <div key={text} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                   <Icon size={13} color="var(--gold)" /> {text}
@@ -282,7 +282,7 @@ export default function ProductDetail() {
         {activeTab === 'reviews' && (
           <div>
             {product.reviews?.length === 0 && (
-              <p style={{ color: 'var(--text-muted)', marginBottom: '2rem' }}>{portfolioDemo ? 'Reviews are not collected for sample products.' : 'No reviews yet. Be the first to review!'}</p>
+              <p style={{ color: 'var(--text-muted)', marginBottom: '2rem' }}>{portfolioDemo ? 'Reviews are unavailable.' : 'No reviews yet. Be the first to review!'}</p>
             )}
             {product.reviews?.map((r, i) => (
               <div key={i} style={{ padding: '1.5rem', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', marginBottom: '1rem', background: 'var(--black-3)' }}>

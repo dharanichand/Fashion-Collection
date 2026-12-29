@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Heart, MapPin, Package, ShieldCheck, UserRound } from 'lucide-react';
 import { authAPI } from '../api';
 import { useStore } from '../context/StoreContext';
@@ -7,6 +7,7 @@ import { useApp } from '../context/AppContext';
 
 export default function Profile() {
   const { user, login, showToast } = useApp();
+  const location=useLocation();
   const { portfolioDemo, loaded, configError } = useStore();
   const [form, setForm] = useState({ name: user?.name || '', phone: user?.phone || '', street: user?.address?.street || '', city: user?.address?.city || '', state: user?.address?.state || '', pincode: user?.address?.pincode || '' });
   const [pw, setPw] = useState({ currentPassword: '', newPassword: '' });
@@ -16,7 +17,21 @@ export default function Profile() {
   if (!user) return <main className="section profile-page"><div className="container profile-container"><h1 className="display-sm">Please sign in</h1><Link to="/auth" state={{ from: '/profile' }} className="btn btn-primary">Sign in</Link></div></main>;
 
   if (!loaded || configError) return <main className="section profile-page"><div className="container">Account settings unavailable. Try again later.</div></main>;
-  if (portfolioDemo) return <main className="section profile-page"><div className="container"><section className="card portfolio-panel"><span className="label">Temporary guest account</span><h1 className="display-md">Guest Shopper</h1><p>No personal information has been collected. The temporary account and sample orders expire after two hours.</p><Link className="btn btn-primary" to="/orders">View sample orders</Link><Link className="btn btn-outline" to="/shop">Continue exploring</Link></section></div></main>;
+  if (portfolioDemo) return <main className="section profile-page"><div className="container"><section className="card portfolio-panel">
+    <span className="label">Account</span>
+    <h1 className="display-md">{user.shopperHandle ? 'My account' : 'Guest shopper'}</h1>
+    {user.shopperHandle ? <>
+      <p>{location.state?.created ? 'Your new account is ready. Save this shopper ID to sign in again.' : 'Use your shopper ID to sign in again.'}</p>
+      <div className="portfolio-sample"><label className="input-label" htmlFor="profile-shopper-id">Your shopper ID</label>
+        <input id="profile-shopper-id" className="input" value={user.shopperHandle} readOnly onFocus={e=>e.target.select()} />
+        <button type="button" className="btn btn-outline" onClick={async()=>{try {await navigator.clipboard.writeText(user.shopperHandle);showToast('Shopper ID copied','success')} catch {showToast('Select and copy the ID manually','info')}}}>Copy shopper ID</button>
+      </div>
+      <p>Account and orders expire {new Date(user.expiresAt).toLocaleString('en-IN')}. Sign in again after a session expires. There is no email-based recovery.</p>
+    </> : <p>Your guest account and orders expire after two hours. No personal contact information has been collected.</p>}
+    {!user.shopperHandle && <Link className="btn btn-outline" to="/auth">Sign in or create account</Link>}
+    <Link className="btn btn-primary" to="/orders">View orders</Link>
+    <Link className="btn btn-outline" to={location.state?.continueTo === '/checkout' ? '/checkout' : '/shop'}>{location.state?.continueTo === '/checkout' ? 'Continue to checkout' : 'Continue shopping'}</Link>
+  </section></div></main>;
 
   const set = (key) => (event) => setForm((current) => ({ ...current, [key]: event.target.value }));
 

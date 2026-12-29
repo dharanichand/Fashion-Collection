@@ -7,7 +7,7 @@ The repository's Render blueprint deploys the **public portfolio only**, not a r
 3. Deploy the GitHub repo via the Render Blueprint. The generated JWT secret is separate from any other project.
 4. Verify `/api/health` and `/api/config` return ready and portfolioDemo=true. Run `node scripts/public-portfolio-smoke.cjs https://<your-app>.onrender.com`.
 
-The live portfolio uses illustrative images and temporary synthetic sessions / orders only. No personal information is collected, no actual payment occurs, and no shared admin is exposed. Hosting free tiers can suspend idle services and have quota limits. This is an interviewer demo, not a production capacity certification.
+The live portfolio uses illustrative images and isolated synthetic sessions/orders only. The public sign-up route assigns a random shopper ID and stores a salted password hash; shoppers should use a fresh password, never personal details or reused credentials. Registered accounts/orders expire after seven days, guests/orders after two hours. Real-account routes remain disabled. No actual payment or delivery occurs, and no shared admin is exposed. Hosting free tiers can suspend idle services and have quota limits. This is an interviewer demo, not a production capacity certification.
 
 ---
 

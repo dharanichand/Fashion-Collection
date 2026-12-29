@@ -33,7 +33,7 @@ Open [localhost:3000](http://localhost:3000). On its first development start, th
 
 ## Explore the storefront
 
-Choose any product, try the search and browse filters, add it to the cart and start a temporary guest session. Place a sample COD order, read your own order history and cancel it. The public app never requests personal information or payment details: all demo users and orders are temporary, sample stock is not depleted, and public reviews and admin writes are disabled. The catalogue includes 38 sample SKUs across 12 categories and 15 locally hosted design images, including explicit size variants.
+Choose any product, try the search and browse filters, and add it to the cart. Sign up with a new, unrelated password and save the server-assigned shopper ID, sign in again with that ID, or continue as a guest. Registered shopper accounts and their orders expire in seven days, guests and their orders in two hours, and authentication sessions in two hours. Place a simulated COD order, read your own order history and cancel it. The public app never requests contact information or payment details: passwords are hashed, sign-in attempts are bounded, account identities are isolated, sample stock is not depleted, and public reviews and admin writes are disabled. Real personal-information account creation and Google authentication remain blocked in public mode. The catalogue includes 38 sample SKUs across 12 categories and 15 locally hosted design images, including explicit size variants.
 
 The admin/store-owner, inventory deduction, regular account and optional payment flows remain available in a separate private local setup with `PORTFOLIO_DEMO=false`. Public shared admin passwords are intentionally not provided.
 
@@ -108,7 +108,7 @@ Use the production frontend build and a disposable MongoDB instance. Set `PORTFO
 node scripts/public-portfolio-smoke.cjs http://127.0.0.1:5182
 ```
 
-This test first verifies the target is explicitly in portfolio mode and then exercises all categories, fixture photos, pagination, search, guest authentication, validated sample checkout, cross-account data isolation, protected admin access, cancellation and stock stability.
+This test first verifies the target is explicitly in portfolio mode and then exercises all categories, fixture photos, pagination, search, guest authentication, pseudonymous registration and returning sign-in, validated simulated checkout, cross-account data isolation, protected admin access, cancellation and stock stability.
 
 The local production-build responsive suite checks desktop (1440 × 1000), mobile (390 × 844) and narrow mobile (320 × 720) with no horizontal overflow or browser exceptions, including pagination, search, product photos, sample checkout and cancellation.
 

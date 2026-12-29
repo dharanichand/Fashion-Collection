@@ -2327,10 +2327,7 @@ footer.footer .footer-contact svg { color: var(--gold) !important; }
 @media (max-width: 700px) { .tools-toggle { display: inline-flex; justify-content: center; } }
 .shop-tools[hidden] { display: none; }
 
-/* A persistent, compact portfolio disclosure, not a real storefront. */
-.portfolio-mode #root { padding-top: 28px; }
-.portfolio-banner { min-height: 28px; display:flex; align-items:center; justify-content:center; gap:.7rem; padding:.2rem .65rem; font: 500 11px var(--font-body); line-height:1.2; color:#f3e9d6; background:#21463d; text-align:center; }
-.portfolio-banner > span:first-child { color:#ffe3a1; font-weight:700; text-transform:uppercase; letter-spacing:.06em; flex-shrink:0; }
+/* Isolated shopper-mode account and catalogue styling. */
 .portfolio-panel { max-width:520px; margin:auto; padding:clamp(1.4rem,4vw,2.8rem); }
 .portfolio-panel p { color:var(--text-muted); line-height:1.7; }
 .portfolio-panel .btn { margin-top:1.25rem; width:100%; }
@@ -2338,4 +2335,20 @@ footer.footer .footer-contact svg { color: var(--gold) !important; }
 .portfolio-sample small { color:var(--text-muted); display:block; margin-top:.5rem; }
 .portfolio-mode .atelier-result-header { scroll-margin-top:110px; }
 .portfolio-mode .atelier-card-image img { object-fit:contain; background:#e7d1b4; }
-@media(max-width:360px){ .portfolio-banner{font-size:10px; gap:.4rem; min-height:34px;} .portfolio-mode #root{padding-top:34px;} }
+
+
+.shopper-auth {min-height:80vh;padding-top:7rem;}
+.shopper-auth-card {max-width:520px;}
+.shopper-auth-card h1 {margin:1rem 0 .6rem;}
+.shopper-auth-tabs {display:grid;grid-template-columns:1fr 1fr;gap:.25rem;border:1px solid var(--border);border-radius:var(--radius);padding:.25rem;margin-top:1.3rem;}
+.shopper-auth-tabs button {color:var(--text-muted);background:none;border:0;border-radius:calc(var(--radius) - 2px);padding:.75rem .4rem;font:600 .88rem var(--font-body);cursor:pointer;}
+.shopper-auth-tabs button[aria-pressed=true] {background:var(--gold);color:var(--black);}
+.shopper-auth-form {display:grid;gap:.9rem;margin-top:1.2rem;}
+.shopper-auth-form .btn {margin-top:0;}
+.shopper-password-toggle {position:absolute;right:.8rem;top:50%;transform:translateY(-50%);border:0;background:transparent;color:var(--text-muted);cursor:pointer;}
+.shopper-auth-note {font-size:.82rem;line-height:1.55;}
+.shopper-auth-note a {color:var(--gold);}
+.shopper-auth-error {color:#F19B91!important;}
+.shopper-auth-guest {margin:1.6rem 0;padding:1.2rem 0;border-block:1px solid var(--border);}
+.shopper-auth-guest h2 {font-family:var(--font-display);font-size:1.15rem;margin:0 0 .4rem;}
+.shopper-auth-guest .btn {margin-top:.7rem;}

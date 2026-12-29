@@ -97,3 +97,9 @@ test('provider deadline fails closed without hanging a worker',async()=>{
  assert.equal(await withProviderDeadline(()=>Promise.resolve('fixture'),100), 'fixture');
  await assert.rejects(withProviderDeadline(()=>new Promise(()=>{}),10),/deadline exceeded/);
 });
+
+test('isolated shopper endpoints cannot be used on a real-store deployment', async () => {
+  for (const endpoint of ['/api/auth/shopper/register','/api/auth/shopper/login']) {
+    assert.equal((await request(app).post(endpoint).send({password:'SyntheticFixture123!'})).status,404);
+  }
+});

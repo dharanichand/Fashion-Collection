@@ -4,7 +4,7 @@ import { useStore } from '../context/StoreContext';
 
 export default function Privacy() {
   const { store, portfolioDemo } = useStore();
-  if (portfolioDemo) return <PolicyPage title="Privacy Policy"><p>This public application does not ask for a real email, name, phone number, delivery address, or payment details. A temporary synthetic account and its sample orders are stored in a dedicated MongoDB database and expire after two hours. Cart and wishlist are stored in browser storage, scoped to the temporary account. The session uses a short-lived HttpOnly cookie. The hosting provider may process ordinary network request metadata. Do not submit personal data.</p></PolicyPage>;
+  if (portfolioDemo) return <PolicyPage title="Privacy Policy"><p>We do not ask for names, email addresses, phone numbers, delivery addresses or payment details. Registered shoppers receive a randomly assigned ID and choose a new password, stored as a salted hash. Registered accounts and orders expire after seven days; guest accounts and orders expire after two hours. The sign-in session lasts up to two hours. Cart and wishlist are stored in this browser, scoped to the account. The session uses a short-lived secure HttpOnly cookie. The hosting provider may process ordinary network request metadata. Do not submit personal data or reuse a password from another service.</p></PolicyPage>;
   return (
     <PolicyPage title="Privacy Policy">
       <p>{store.name} respects your privacy. This is how we handle your information.</p>

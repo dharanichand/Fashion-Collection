@@ -26,8 +26,8 @@ export default function Home() {
 
   const benefits = [
     { icon: Gem, title: 'Rolled gold', subtitle: 'Made for dressing up or down' },
-    { icon: Truck, title: portfolioDemo ? 'Sample shipping' : 'Delivery across India', subtitle: shipping.freeAbove > 0 ? `Free delivery over ${inr(shipping.freeAbove)}` : 'See delivery options at checkout' },
-    { icon: PackageCheck, title: portfolioDemo ? 'Simulated checkout' : cod.enabled ? 'Cash on delivery' : 'Order tracking', subtitle: portfolioDemo ? 'No payment or delivery' : cod.enabled ? 'Available on eligible orders' : 'See updates in your account' },
+    { icon: Truck, title: portfolioDemo ? 'Curated collections' : 'Delivery across India', subtitle: portfolioDemo ? 'Find pieces by occasion and style' : shipping.freeAbove > 0 ? `Free delivery over ${inr(shipping.freeAbove)}` : 'See delivery options at checkout' },
+    { icon: PackageCheck, title: portfolioDemo ? 'Shopper account' : cod.enabled ? 'Cash on delivery' : 'Order tracking', subtitle: portfolioDemo ? 'Save favourites and view your orders' : cod.enabled ? 'Available on eligible orders' : 'See updates in your account' },
   ];
 
   return (

@@ -15,7 +15,7 @@ const Footer = () => {
             <div className="logo-wrap footer-logo-wrap">
               <img className="footer-logo-img" src={logoImg} alt={store.name} />
             </div>
-            <p>{portfolioDemo ? 'Explore rolled gold jewellery designs. Product images and inventory are illustrative; no real orders are accepted.' : 'Beautiful rolled gold jewellery for weddings, festivals and everyday wear, carefully chosen and packed with love.'}</p>
+            <p>{portfolioDemo ? 'Explore jewellery designs for celebrations and everyday styling.' : 'Beautiful rolled gold jewellery for weddings, festivals and everyday wear, carefully chosen and packed with love.'}</p>
             <div className="footer-contact">
               {store.phone && <a href={`tel:${store.phone.replace(/\s/g, '')}`}><Phone size={14} aria-hidden="true" /> <span>{store.phone}</span></a>}
               {store.email && <a href={`mailto:${store.email}`}><Mail size={14} aria-hidden="true" /> <span>{store.email}</span></a>}

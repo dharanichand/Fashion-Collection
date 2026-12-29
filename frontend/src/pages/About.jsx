@@ -18,7 +18,7 @@ export default function About() {
             Explore classic necklaces, intricate jhumkas, elegant bangles and more. Browse by occasion, design and price to find inspiration for weddings, celebrations and everyday styling.
           </p>
           <p style={{ color: 'var(--text-muted)', lineHeight: 1.8 }}>
-            This catalogue contains illustrative product images and sample inventory. Orders are simulated; no payments or shipments occur.
+            This catalogue contains illustrative product images and inventory. Orders are simulated; no payments or shipments occur.
           </p>
           <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', marginTop: '1.5rem' }}>
             <Link className="btn btn-primary" to="/shop">Explore Collection</Link>

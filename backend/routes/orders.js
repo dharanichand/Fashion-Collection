@@ -43,7 +43,7 @@ router.post('/quote', validate(z.object({
 
 router.post('/checkout', validate(checkoutSchema), asyncHandler(async (req, res) => {
   const { paymentMethod, checkoutKey, expectedTotal } = req.body;
-  if (config.portfolioDemo && paymentMethod !== 'cod') throw new HttpError(400, 'Only simulated Cash on Delivery is available in this demo.');
+  if (config.portfolioDemo && paymentMethod !== 'cod') throw new HttpError(400, 'Only simulated Cash on Delivery is available.');
   if (!config.portfolioDemo && (!checkoutKey || expectedTotal === undefined)) throw new HttpError(400, 'Re-quote the cart and provide a checkout key.');
   const shippingAddress = config.portfolioDemo ? demoAddress : req.body.shippingAddress;
   const notes = config.portfolioDemo ? undefined : req.body.notes;

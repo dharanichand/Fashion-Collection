@@ -1,5 +1,5 @@
 // Smoke-tests only a deployment that explicitly identifies itself as a portfolio.
-// Generated sessions/orders contain synthetic data and expire within two hours.
+// Guest sessions/orders expire within two hours; registered shopper accounts/orders within seven days.
 const assert = require('node:assert/strict');
 const origin = new URL(process.argv[2] || 'http://127.0.0.1:5182');
 assert(origin.protocol === 'https:' || ['127.0.0.1', 'localhost'].includes(origin.hostname));
@@ -42,6 +42,19 @@ async function request(path,{data,token,status=200,method=data?'POST':'GET'}={})
  const sorted=await request('/api/products?pagination=cursor&sort=price-low');
  assert(sorted.products.every((p,i)=>!i||p.price>=sorted.products[i-1].price));
  await request('/api/auth/register',{data:{name:'Fictional Name',email:'test@example.test',password:'test-password-only'},status:403});
+ // Server assigns the only sign-in ID; never submit personal data or a reused password.
+ const password='FreshFixtureOnly-'+require('crypto').randomUUID();
+ await request('/api/auth/shopper/register',{data:{password,email:'blocked@example.invalid'},status:400});
+ const registered=await request('/api/auth/shopper/register',{data:{password},status:201});
+ assert.match(registered.user.shopperHandle,/^shopper-[0-9a-f]{12}$/);
+ assert(registered.user.email===registered.user.shopperHandle+'@example.test');
+ assert.equal(registered.user.role,'user');assert.equal(registered.user.phone,undefined);
+ await request('/api/auth/logout',{token:registered.token,data:{}});
+ await request('/api/auth/shopper/login',{data:{handle:registered.user.shopperHandle,password:'WrongPasswordFixture42!'},status:401});
+ const returning=await request('/api/auth/shopper/login',{data:{handle:registered.user.shopperHandle,password}});
+ assert.equal(returning.user.id,registered.user.id);
+ await request('/api/auth/logout',{token:returning.token,data:{}});
+
  await request('/api/admin/stats',{status:401});
  const a=await request('/api/auth/demo',{data:{},status:201});
  const b=await request('/api/auth/demo',{data:{},status:201});
@@ -63,5 +76,5 @@ async function request(path,{data,token,status=200,method=data?'POST':'GET'}={})
  const cancelled=(await request('/api/orders/'+order._id+'/cancel',{token:a.token,data:{reason:'Fictional text intentionally ignored'}})).order;
  assert.equal(cancelled.orderStatus,'cancelled'); assert.equal(cancelled.cancelReason,undefined);
  const finalStock=(await request('/api/products/'+product._id)).product.stock; assert.equal(finalStock,product.stock);
- console.log(JSON.stringify({result:'PASS',origin:origin.origin,products:all.length,localImages:imagePaths.size,categories:cfg.categories.length,checks:['health','private scoped guest sessions','all images HTTP 200','cursor continuation no duplicates','all categories populated','SKU search','price sort','out-of-stock','no real-account registration','unauthorized admin 401/403','real profile/review disabled','no real payment checkout','server-calculated prices','PII fields stripped','order history','cross-account read/cancel denied','cancellation','shared demo stock stable']}));
+ console.log(JSON.stringify({result:'PASS',origin:origin.origin,products:all.length,localImages:imagePaths.size,categories:cfg.categories.length,checks:['health','private scoped guest sessions','pseudonymous account registration and return sign-in','all images HTTP 200','cursor continuation no duplicates','all categories populated','SKU search','price sort','out-of-stock','no real-account registration','unauthorized admin 401/403','real profile/review disabled','no real payment checkout','server-calculated prices','PII fields stripped','order history','cross-account read/cancel denied','cancellation','shared demo stock stable']}));
 })().catch(e=>{console.error(e);process.exitCode=1});

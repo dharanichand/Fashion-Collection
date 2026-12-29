@@ -51,7 +51,9 @@ const limiter = (windowMin, max, message) => rateLimit({
 app.use('/api', limiter(15, 600, 'Too many requests. Please slow down.'));
 app.use('/api/auth/login', limiter(15, 15, 'Too many login attempts. Try again in 15 minutes.'));
 app.use('/api/auth/register', limiter(60, 15, 'Too many sign-ups from this network. Try again later.'));
-app.use('/api/auth/demo', limiter(60, 20, 'Too many demo sessions from this network. Try again later.'));
+app.use('/api/auth/demo', limiter(60, 20, 'Too many guest sessions from this network. Try again later.'));
+app.use('/api/auth/shopper/register', limiter(60, 10, 'Too many account creations from this network. Try again later.'));
+app.use('/api/auth/shopper/login', limiter(15, 15, 'Too many login attempts. Try again in 15 minutes.'));
 app.use('/api/orders/checkout', limiter(60, 30, 'Too many checkout attempts from this network. Try again later.'));
 
 app.use(['/api/auth','/api/orders','/api/admin'],(_req,res,next)=>{res.set('Cache-Control','no-store');next()});

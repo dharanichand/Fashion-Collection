@@ -14,25 +14,67 @@ const googleClient = new OAuth2Client(config.googleClientId);
 const generateToken = user => jwt.sign({ id:user._id, v:user.tokenVersion || 0 }, config.jwtSecret, { expiresIn:'2h', algorithm:'HS256' });
 const cookieOptions={httpOnly:true,secure:config.isProd,sameSite:'strict',maxAge:2*60*60*1000,path:'/api'};
 function sessionToken(res,user) {const token=generateToken(user);res.cookie('fc_session',token,cookieOptions);return token;}
+const shopperHandlePattern = /^shopper-[0-9a-f]{12}$/;
+const shopperEmailSuffix = '@example.test';
+const guestLifetime = 2 * 60 * 60 * 1000;
+const shopperLifetime = 7 * 24 * 60 * 60 * 1000;
+const shopperHandleOf = (u) => {
+  const handle = u.email?.endsWith(shopperEmailSuffix) ? u.email.slice(0, -shopperEmailSuffix.length) : '';
+  return config.portfolioDemo && shopperHandlePattern.test(handle) ? handle : null;
+};
 const safeUser = (u) => ({
-  id: u._id, name: u.name, email: u.email, phone: u.phone,
-  role: u.role, avatar: u.avatar, authProvider: u.authProvider, address: u.address,
+  id: u._id, name: config.portfolioDemo ? (shopperHandleOf(u) ? 'Shopper' : 'Guest Shopper') : u.name, email: u.email,
+  role: u.role, authProvider: u.authProvider, ...(config.portfolioDemo ? {} : {phone:u.phone,avatar:u.avatar,address:u.address}),
+  ...(config.portfolioDemo ? { shopperHandle: shopperHandleOf(u), expiresAt: u.demoExpiresAt } : {}),
 });
 
-// Visitors never enter a personal email, phone or password on the public demo.
-// A signed token belongs only to the isolated, temporary synthetic account.
+// Guests never enter personal information or credentials.
+// A signed token belongs only to the isolated synthetic account.
 router.post('/demo', asyncHandler(async (req, res) => {
   if (!config.portfolioDemo) return res.status(404).json({ success: false, message: 'Demo mode is disabled' });
   const id = crypto.randomUUID();
-  const demoExpiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000);
+  const demoExpiresAt = new Date(Date.now() + guestLifetime);
   const user = await User.create({ name: 'Demo Shopper', email: `demo-${id}@example.test`, password: crypto.randomBytes(32).toString('hex'), demoExpiresAt });
   res.status(201).json({ success: true, token: sessionToken(res,user), user: safeUser(user) });
 }));
 const blockDemo = (req, res, next) => config.portfolioDemo
-  ? res.status(403).json({ success: false, message: 'Use a temporary demo session; real personal information is not collected.' }) : next();
+  ? res.status(403).json({ success: false, message: 'Use the shopper sign-in or guest option; personal information is not collected.' }) : next();
 
 const email = z.string().trim().toLowerCase().email('Enter a valid email');
 const password = z.string().min(8, 'Password must be at least 8 characters').max(100).refine(v=>Buffer.byteLength(v)<=72,'Password must be at most 72 UTF-8 bytes');
+
+// A separate, pseudonymous registration never unblocks real-account routes.
+// The server issues the sign-in identifier: clients cannot submit names,
+// email addresses, phone numbers, roles or delivery/contact information.
+const shopperPassword = z.string().min(12, 'Use a new password of at least 12 characters').max(72)
+  .refine(v => Buffer.byteLength(v, 'utf8') <= 72, 'Password must be at most 72 UTF-8 bytes');
+const shopperHandle = z.string().trim().toLowerCase().regex(shopperHandlePattern, 'Enter your assigned shopper ID');
+const onlyShopperMode = (req,res,next) => {
+  if (!config.portfolioDemo) return res.status(404).json({success:false,message:'Not found'});
+  const origin = req.get('origin');
+  if (origin && !config.clientUrls.includes(origin) && origin !== req.protocol+'://'+req.get('host')) {
+    return res.status(403).json({success:false,message:'Invalid request origin'});
+  }
+  if (!req.is('application/json')) return res.status(415).json({success:false,message:'JSON request required'});
+  return next();
+};
+router.post('/shopper/register', onlyShopperMode, validate(z.object({password:shopperPassword}).strict()), asyncHandler(async (req,res) => {
+  const handle = 'shopper-' + crypto.randomBytes(6).toString('hex');
+  const user = await User.create({
+    name:'Shopper', email:handle+shopperEmailSuffix, password:req.body.password,
+    authProvider:'local', role:'user', demoExpiresAt:new Date(Date.now()+shopperLifetime)
+  });
+  res.status(201).json({success:true,message:'Account created',token:sessionToken(res,user),user:safeUser(user)});
+}));
+router.post('/shopper/login', onlyShopperMode, validate(z.object({handle:shopperHandle,password:shopperPassword}).strict()), asyncHandler(async (req,res) => {
+  const user = await User.findOne({
+    email:req.body.handle+shopperEmailSuffix, role:'user',authProvider:'local',demoExpiresAt:{$gt:new Date()}
+  }).select('+password');
+  if (!user || !(await user.comparePassword(req.body.password)) || user.demoExpiresAt <= new Date()) {
+    return res.status(401).json({success:false,message:'Invalid shopper ID or password, or account expired'});
+  }
+  return res.json({success:true,message:'Login successful',token:sessionToken(res,user),user:safeUser(user)});
+}));
 
 router.post('/register', blockDemo, validate(z.object({
   name: z.string().trim().min(2, 'Enter your name').max(80),

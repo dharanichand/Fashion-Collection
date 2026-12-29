@@ -22,7 +22,7 @@ export default function Orders() {
   useEffect(() => { if (user) load(); else setLoading(false); /* eslint-disable-next-line */ }, [user]);
 
   const cancel = async (order) => {
-    const reason = portfolioDemo ? (window.confirm('Cancel this sample order?') ? 'Demo cancellation' : null) : window.prompt('Why are you cancelling? (optional)', '');
+    const reason = portfolioDemo ? (window.confirm('Cancel this order?') ? 'Cancelled by shopper' : null) : window.prompt('Why are you cancelling? (optional)', '');
     if (reason === null) return;
     try {
       const {data}=await orderAPI.cancel(order._id,reason||undefined,user.id);
@@ -37,7 +37,7 @@ export default function Orders() {
     <main className="section" style={{ paddingTop: '8rem', minHeight: '70vh' }}>
       <div className="container">
         <span className="label">Account</span>
-        <h1 className="display-md" style={{ margin: '1rem 0 2rem' }}>{portfolioDemo ? 'My sample orders' : 'My Orders'}</h1>{portfolioDemo && <p className="portfolio-sample">Simulated orders expire with your two-hour session. No real fulfilment or payment occurs.</p>}
+        <h1 className="display-md" style={{ margin: '1rem 0 2rem' }}>My Orders</h1>{portfolioDemo && <p className="portfolio-sample">Orders expire with your account. No payment or delivery occurs.</p>}
         {loading ? <div className="loading-screen"><div className="spinner" /></div> : !orders.length ? (
           <div className="card" style={{ padding: '2rem' }}>No orders yet. <Link to="/shop" style={{ color: 'var(--gold)' }}>Start shopping</Link>.</div>
         ) : orders.map((order) => {

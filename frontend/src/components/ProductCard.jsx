@@ -2,7 +2,7 @@ import React from 'react';
 import { Heart, Star } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
-import { inr } from '../context/StoreContext';
+import { inr, useStore } from '../context/StoreContext';
 
 const fallback = '/atelier-art.svg';
 
@@ -17,12 +17,13 @@ const Stars = ({ rating, count }) => (
 
 const ProductCard = ({ product }) => {
   const { addToCart, toggleWishlist, isWishlisted } = useApp();
+  const { portfolioDemo } = useStore();
   const wished = isWishlisted(product._id);
   const soldOut = product.stock <= 0;
   const discounted = Number(product.originalPrice) > Number(product.price);
   const discount = discounted ? Math.round((1 - product.price / product.originalPrice) * 100) : 0;
   const details = `/product/${product._id}`;
-  const badge = soldOut ? 'Sold out' : product.newArrival ? 'New arrival' : discount >= 20 ? `${discount}% off` : product.bestseller ? 'Bestseller' : null;
+  const badge = soldOut ? 'Sold out' : product.newArrival ? 'New arrival' : discount >= 20 ? `${discount}% off` : product.bestseller ? (portfolioDemo ? 'Featured' : 'Bestseller') : null;
 
   return (
     <article className="product-card card atelier-card">
@@ -38,7 +39,7 @@ const ProductCard = ({ product }) => {
       <div className="card-body atelier-card-body">
         {product.ratings?.count > 0 && <Stars rating={product.ratings.average} count={product.ratings.count} />}
         <Link className="product-name atelier-card-name" to={details}>{product.name}</Link>
-        {product.material && <div className="product-material atelier-card-material">{product.material}</div>}
+        {product.material && <div className="product-material atelier-card-material">{portfolioDemo ? product.material.replace(/ \(sample\)$/i,' style') : product.material}</div>}
         <div className="atelier-card-bottom">
           <div className="product-price atelier-card-price">
             <span className="price-current">{inr(product.price)}</span>

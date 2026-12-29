@@ -9,7 +9,7 @@ const logoImg = '/fashion-logo-transparent.png';
 
 export default function AuthPage() {
   const [mode, setMode] = useState('login');
-  const [form, setForm] = useState({ name: '', email: '', password: '', phone: '' });
+  const [form, setForm] = useState({ name: '', email: '', password: '', phone: '', handle: '', confirmation: '' });
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -52,10 +52,24 @@ export default function AuthPage() {
     setLoading(true);
     setError('');
     try {
-      const res = mode === 'login'
-        ? await authAPI.login({ email: form.email, password: form.password })
-        : await authAPI.register(form);
-      finishLogin(res.data);
+      if (portfolioDemo) {
+        if (mode === 'register' && form.password !== form.confirmation) {
+          setError('Passwords do not match.'); return;
+        }
+        const { data } = mode === 'register'
+          ? await authAPI.registerShopper(form.password)
+          : await authAPI.loginShopper(form.handle, form.password);
+        login(data);
+        showToast(mode === 'register' ? 'Your account is ready. Save your shopper ID.' : 'Welcome back!', 'success');
+        navigate(mode === 'register' ? '/profile' : (location.state?.from || '/shop'), {
+          replace:true, state:mode === 'register' ? { continueTo:location.state?.from || '/shop', created:true } : undefined
+        });
+      } else {
+        const res = mode === 'login'
+          ? await authAPI.login({ email: form.email, password: form.password })
+          : await authAPI.register({ name:form.name,email:form.email,password:form.password,phone:form.phone });
+        finishLogin(res.data);
+      }
     } catch (err) {
       setError(err.response?.data?.message || 'Something went wrong');
     } finally {
@@ -63,16 +77,68 @@ export default function AuthPage() {
     }
   };
 
-  if (!loaded || configError || portfolioDemo) return (
+  if (!loaded || configError) return (
     <main className="section" style={{ minHeight:'80vh', paddingTop:'9rem' }}>
       <div className="container">
         <section className="card portfolio-panel">
           <span className="label">Fashion Collections Atelier</span>
-          <h1 className="display-sm" style={{margin:'1rem 0'}}>{!loaded ? 'Preparing your session' : configError ? 'Store unavailable' : 'Explore as a guest shopper'}</h1>
-          {portfolioDemo && <p>Try the full browse-to-order experience with a private, temporary guest session. No name, phone, email or password required. Orders are simulated; no payment or shipment occurs. Your session and sample orders expire after two hours.</p>}
-          {error && <p role="alert" style={{color:'#E74C3C'}}>{error}</p>}
-          {portfolioDemo && <button className="btn btn-primary" onClick={startDemo} disabled={loading}>{loading ? 'Starting…' : 'Start guest shopping session'}</button>}
+          <h1 className="display-sm">{!loaded ? 'Preparing your session' : 'Store unavailable'}</h1>
           {configError && <button className="btn btn-outline" onClick={()=>window.location.reload()}>Try again</button>}
+          <Link className="btn btn-ghost" to="/shop">Continue browsing</Link>
+        </section>
+      </div>
+    </main>
+  );
+
+  if (portfolioDemo) return (
+    <main className="section shopper-auth">
+      <div className="container">
+        <section className="card portfolio-panel shopper-auth-card">
+          <span className="label">Fashion Collections Atelier</span>
+          <div className="shopper-auth-tabs" aria-label="Account options">
+            {['login','register'].map(m => <button type="button" key={m} aria-pressed={mode === m}
+              disabled={loading} onClick={()=>{setMode(m);setError('');setForm(f=>({...f,password:'',confirmation:''}));}}>
+              {m === 'login' ? 'Sign in' : 'Create account'}
+            </button>)}
+          </div>
+          <h1 className="display-sm">{mode === 'login' ? 'Welcome back' : 'Create your account'}</h1>
+          <p>{mode === 'login' ? 'Sign in with your assigned shopper ID and password.' :
+            'Choose a new password. We’ll issue your unique shopper ID. Your account and orders will remain available for seven days.'}</p>
+          {error && <p role="alert" className="shopper-auth-error">{error}</p>}
+          <form onSubmit={handleSubmit} className="shopper-auth-form">
+            {mode === 'login' && <div className="input-group">
+              <label htmlFor="shopper-id" className="input-label">Shopper ID</label>
+              <div className="input-icon">
+                <User size={15} className="icon" aria-hidden="true" />
+                <input id="shopper-id" className="input" type="text" autoComplete="username" autoCapitalize="none"
+                  placeholder="shopper-…" value={form.handle} onChange={e=>update('handle',e.target.value)} required maxLength={30} />
+              </div>
+            </div>}
+            <div className="input-group">
+              <label htmlFor="shopper-password" className="input-label">Password</label>
+              <div className="input-icon">
+                <Lock size={15} className="icon" aria-hidden="true" />
+                <input id="shopper-password" className="input" type={showPass ? 'text' : 'password'} autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                  value={form.password} onChange={e=>update('password',e.target.value)} placeholder="At least 12 characters" minLength={12} maxLength={72} required style={{paddingRight:'3rem'}} />
+                <button type="button" className="shopper-password-toggle" aria-label={showPass?'Hide password':'Show password'} onClick={()=>setShowPass(x=>!x)}>
+                  {showPass ? <EyeOff size={17} /> : <Eye size={17} />}
+                </button>
+              </div>
+            </div>
+            {mode === 'register' && <div className="input-group">
+              <label htmlFor="shopper-confirmation" className="input-label">Confirm password</label>
+              <input id="shopper-confirmation" className="input" type="password" autoComplete="new-password"
+                required minLength={12} maxLength={72} value={form.confirmation} onChange={e=>update('confirmation',e.target.value)} />
+            </div>}
+            <p className="shopper-auth-note">No email, phone number or personal details needed. Please use a fresh password{mode === 'register' ? ' and save your assigned ID; there is no email-based recovery' : ''}.</p>
+            <button className="btn btn-primary" type="submit" disabled={loading}>{loading ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}</button>
+          </form>
+          <div className="shopper-auth-guest">
+            <h2>Prefer to browse as a guest?</h2>
+            <p>Continue without an account. Guest sessions and their orders expire after two hours.</p>
+            <button type="button" className="btn btn-outline" onClick={startDemo} disabled={loading}>Continue as guest</button>
+          </div>
+          <p className="shopper-auth-note">Checkout is simulated; no payments or shipments take place. <Link to="/terms">Terms</Link> · <Link to="/privacy">Privacy</Link></p>
           <Link className="btn btn-ghost" to="/shop">Continue browsing</Link>
         </section>
       </div>
