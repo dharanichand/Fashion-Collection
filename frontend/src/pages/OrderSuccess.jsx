@@ -19,12 +19,12 @@ export default function OrderSuccess() {
     <main className="section" style={{ paddingTop: '8rem', minHeight: '70vh' }}>
       <div className="container" style={{ maxWidth: 640, textAlign: 'center' }}>
         {order && !cancelled&&!pending&& <CheckCircle2 size={64} color="#27AE60" />}
-        <h1 className="display-md" style={{ margin: '1rem 0 0.5rem' }}>{error ? 'Order unavailable' : !order ? 'Checking your order…' : cancelled?'Order cancelled':pending?'Payment awaiting confirmation':portfolioDemo ? 'Order recorded!' : 'Thank you for your order!'}</h1>
+        <h1 className="display-md" style={{ margin: '1rem 0 0.5rem' }}>{error ? 'Order unavailable' : !order ? 'Checking your order…' : cancelled?'Order cancelled':pending?'Payment awaiting confirmation':portfolioDemo ? 'Order preview saved' : 'Thank you for your order!'}</h1>
         {order ? (
           <>
             <p style={{ color: 'var(--text-light)' }}>
               Order <strong style={{ color: 'var(--gold)' }}>{order.orderNumber}</strong> · {inr(order.totalAmount)} ·{' '}
-              {order.paymentMethod === 'cod' ? (portfolioDemo ? 'Simulated COD' : cancelled?'No delivery':'Pay on delivery') : order.paymentInfo?.status==='refunded'?'Refund recorded':order.paymentInfo?.status==='refund_pending'?'Refund awaiting confirmation':order.paymentInfo?.status==='paid'?'Paid online':'Payment not confirmed'}
+              {order.paymentMethod === 'cod' ? (portfolioDemo ? 'Order preview' : cancelled?'No delivery':'Pay on delivery') : order.paymentInfo?.status==='refunded'?'Refund recorded':order.paymentInfo?.status==='refund_pending'?'Refund awaiting confirmation':order.paymentInfo?.status==='paid'?'Paid online':'Payment not confirmed'}
             </p>
             <p style={{ color: 'var(--text-muted)', margin: '1rem 0 2rem' }}>
               {cancelled?(order.paymentInfo?.status==='refund_pending'?'The order will not be fulfilled. Refund confirmation is pending; check My Orders.':'This order will not be fulfilled. Check My Orders for the latest status.'):pending?'Do not pay again until you check your order status.':portfolioDemo ? 'Your order is saved to your account. No payment or delivery will occur; the record expires with your account.' : 'See your order details and tracking updates under My Orders.'}

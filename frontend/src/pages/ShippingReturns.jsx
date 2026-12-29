@@ -5,7 +5,7 @@ import { useStore, waLink } from '../context/StoreContext';
 export default function ShippingReturns() {
   const { store, shipping, cod, portfolioDemo } = useStore();
   const wa = waLink(store);
-  if (portfolioDemo) return <PolicyPage title="Shipping & returns"><p>Shipping costs and Cash on Delivery are simulated. Nothing will be shipped, no money is charged, and no refund or physical return is required. You can cancel an order from My Orders before it expires.</p></PolicyPage>;
+  if (portfolioDemo) return <PolicyPage title="Order help"><p>View your recorded orders or cancel them from My Orders before your account expires. Recorded orders do not create purchases or fulfilment.</p></PolicyPage>;
   return (
     <PolicyPage title="Shipping & Returns">
       <h3>Delivery</h3>

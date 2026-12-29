@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ArrowUpRight, Gem, PackageCheck, Truck } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Gem, PackageCheck, Truck, Sparkles } from 'lucide-react';
 import { productsAPI } from '../api';
 import ProductCard from '../components/ProductCard';
 import { useStore, inr } from '../context/StoreContext';
@@ -12,7 +12,8 @@ const collections = [
 ];
 
 export default function Home() {
-  const { store, shipping, cod, portfolioDemo } = useStore();
+  const { store, shipping, cod, portfolioDemo, loaded, configError } = useStore();
+  const publicPresentation = portfolioDemo || !loaded || !!configError;
   const [result, setResult] = useState({ status: 'loading', products: [] });
   const [attempt, setAttempt] = useState(0);
 
@@ -26,8 +27,8 @@ export default function Home() {
 
   const benefits = [
     { icon: Gem, title: 'Rolled gold', subtitle: 'Made for dressing up or down' },
-    { icon: Truck, title: portfolioDemo ? 'Curated collections' : 'Delivery across India', subtitle: portfolioDemo ? 'Find pieces by occasion and style' : shipping.freeAbove > 0 ? `Free delivery over ${inr(shipping.freeAbove)}` : 'See delivery options at checkout' },
-    { icon: PackageCheck, title: portfolioDemo ? 'Shopper account' : cod.enabled ? 'Cash on delivery' : 'Order tracking', subtitle: portfolioDemo ? 'Save favourites and view your orders' : cod.enabled ? 'Available on eligible orders' : 'See updates in your account' },
+    { icon: publicPresentation ? Sparkles : Truck, title: publicPresentation ? 'Curated collections' : 'Delivery across India', subtitle: publicPresentation ? 'Find pieces by occasion and style' : shipping.freeAbove > 0 ? `Free delivery over ${inr(shipping.freeAbove)}` : 'See delivery options at checkout' },
+    { icon: PackageCheck, title: publicPresentation ? 'Shopper account' : cod.enabled ? 'Cash on delivery' : 'Order tracking', subtitle: publicPresentation ? 'Save favourites and view your orders' : cod.enabled ? 'Available on eligible orders' : 'See updates in your account' },
   ];
 
   return (

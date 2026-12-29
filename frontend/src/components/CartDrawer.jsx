@@ -13,7 +13,7 @@ const CartDrawer = () => {
     if(cartOpen && !el.open)el.showModal();
     if(!cartOpen && el.open)el.close();
   },[cartOpen]);
-  const { shipping: rules } = useStore();
+  const { shipping: rules, portfolioDemo, loaded, configError } = useStore();
   const shipping = cartTotal >= rules.freeAbove ? 0 : rules.charge;
 
   const handleCheckout = () => {
@@ -91,6 +91,7 @@ const CartDrawer = () => {
                 <span>Subtotal</span>
                 <span>₹{cartTotal.toLocaleString('en-IN')}</span>
               </div>
+              {loaded && !configError && !portfolioDemo && <>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.75rem', fontSize: '0.88rem', color: 'var(--text-muted)' }}>
                 <span>Shipping</span>
                 <span style={{ color: shipping === 0 ? '#27AE60' : 'inherit' }}>
@@ -107,6 +108,7 @@ const CartDrawer = () => {
                 <span>Total</span>
                 <span style={{ color: 'var(--gold)' }}>₹{(cartTotal + shipping).toLocaleString('en-IN')}</span>
               </div>
+              </>}
             </div>
             <button className="btn btn-primary" style={{ width: '100%' }} onClick={handleCheckout}>
               Proceed to Checkout

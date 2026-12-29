@@ -152,10 +152,10 @@ export default function Checkout() {
         <form className="card checkout-form" onSubmit={placeOrder}>
           <div className="checkout-heading">
             <span className="label"><ShieldCheck size={13} aria-hidden="true" /> Secure checkout</span>
-            <p>{portfolioDemo ? 'Simulated checkout. No personal information or payment required.' : 'Order details appear in your account after checkout.'}</p>
+            <p>Order details appear in your account after checkout.</p>
           </div>
-          <h1 className="display-sm">{portfolioDemo ? 'Checkout' : 'Delivery details'}</h1>
-          {portfolioDemo ? <div className="portfolio-sample"><strong>Delivery details</strong><p>No address is needed.</p><small>The server generates placeholder details; nothing will be shipped.</small></div> : <>
+          <h1 className="display-sm">{portfolioDemo ? 'Review order' : 'Delivery details'}</h1>
+          {!portfolioDemo && <>
 
           <div className="form-group"><label>Full name</label><input required autoComplete="name" value={address.name} onChange={(e) => update('name', e.target.value)} /></div>
           <div className="form-group"><label>Mobile number</label><input required inputMode="numeric" autoComplete="tel" maxLength={13} value={address.phone} onChange={(e) => update('phone', e.target.value)} placeholder="10-digit mobile number" /></div>
@@ -170,20 +170,21 @@ export default function Checkout() {
           <div className="form-group"><label>Note to the shop (optional)</label><input value={notes} maxLength={500} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. bangle size 2.6, preferred colour" /></div>
 
           </>}
-          <fieldset className="checkout-payment">
+          {!portfolioDemo && <fieldset className="checkout-payment">
             <legend>Payment method</legend>
             {razorpayEnabled && !portfolioDemo && methodBtn('razorpay', CreditCard, 'Pay online', 'UPI, cards, net banking, wallets', false)}
-            {methodBtn('cod', Banknote, portfolioDemo ? 'Simulated Cash on Delivery' : 'Cash on Delivery', portfolioDemo ? 'No money changes hands' : cod.fee ? `${inr(cod.fee)} extra · pay when it arrives` : 'Pay when it arrives', !cod.enabled)}
-          </fieldset>
+            {methodBtn('cod', Banknote, 'Cash on Delivery', portfolioDemo ? 'Order total calculation' : cod.fee ? `${inr(cod.fee)} extra · pay when it arrives` : 'Pay when it arrives', !cod.enabled)}
+          </fieldset>}
           {!razorpayEnabled && !cod.enabled && <p className="checkout-alert">Ordering is temporarily unavailable. Please contact {store.name}.</p>}
-          {codTooHigh && <p className="checkout-alert">Cash on Delivery is available only up to {inr(cod.maxAmount)}. {portfolioDemo ? 'Reduce your cart total.' : 'Please reduce the cart or select online payment if available.'}</p>}
+          {codTooHigh && <p className="checkout-alert">{portfolioDemo ? 'Order preview is limited to' : 'Cash on Delivery is available only up to'} {inr(cod.maxAmount)}. {portfolioDemo ? 'Reduce your cart total.' : 'Please reduce the cart or select online payment if available.'}</p>}
 
           {quoteError && <p role="alert" className="checkout-alert">{quoteError} <button type="button" className="btn btn-ghost" onClick={()=>window.location.reload()}>Retry</button></p>}
+          {portfolioDemo && <p className="checkout-legal">Recording this order does not charge money or create a shipment.</p>}
           <button className="btn btn-primary checkout-submit" disabled={loading || !cart.length || !method || codTooHigh || !freshQuote}>
-            {loading ? 'Please wait…' : !freshQuote ? 'Checking cart…' : method === 'cod' ? `${portfolioDemo ? 'Place order (simulation)' : 'Place order'} · ${inr(total)}` : `Pay ${inr(total)}`}
+            {loading ? 'Please wait…' : !freshQuote ? 'Checking cart…' : method === 'cod' ? `${portfolioDemo ? 'Preview order' : 'Place order · '+inr(total)}` : `Pay ${inr(total)}`}
           </button>
           <p className="checkout-legal">
-            {portfolioDemo ? 'Checkout is simulated. See our' : 'By ordering you agree to our'} <Link to="/terms">Terms</Link> and <Link to="/shipping-returns">Shipping &amp; Returns</Link>.
+            {portfolioDemo ? 'See our' : 'By ordering you agree to our'} <Link to="/terms">Terms</Link> and <Link to="/shipping-returns">{portfolioDemo ? 'Order help' : 'Shipping & Returns'}</Link>.
           </p>
         </form>
 
@@ -198,12 +199,14 @@ export default function Checkout() {
           ))}
           <div className="checkout-totals">
             <div><span>Subtotal</span><strong>{inr(subtotal)}</strong></div>
+            {portfolioDemo ? ((shippingCharge+codFee)>0 && <div><span>Calculated adjustment</span><strong>{inr(shippingCharge+codFee)}</strong></div>) : <>
             <div><span><Truck size={14} aria-hidden="true" /> Delivery</span><strong>{shippingCharge ? inr(shippingCharge) : 'Free'}</strong></div>
             {codFee > 0 && <div><span>COD fee</span><strong>{inr(codFee)}</strong></div>}
-            <div className="checkout-total"><span>Total</span><strong>{inr(total)}</strong></div>
-            {shippingCharge > 0 && <small>Add {inr(shipping.freeAbove - subtotal)} more for free delivery.</small>}
+            </>}
+            <div className="checkout-total"><span>{portfolioDemo ? 'Calculated total' : 'Total'}</span><strong>{inr(total)}</strong></div>
+            {!portfolioDemo && shippingCharge > 0 && <small>Add {inr(shipping.freeAbove - subtotal)} more for free delivery.</small>}
           </div>
-          <p className="checkout-reassurance"><ShieldCheck size={16} aria-hidden="true" /> {portfolioDemo?'Inventory is illustrative and will not be depleted by orders.':'Availability and pricing are checked again by the server when you place your order.'}</p>
+          {!portfolioDemo && <p className="checkout-reassurance"><ShieldCheck size={16} aria-hidden="true" /> Availability and pricing are checked again by the server when you place your order.</p>}
         </aside>
       </div>
     </main>

@@ -5,7 +5,8 @@ import { useStore, waLink } from '../context/StoreContext';
 const logoImg = '/fashion-logo-transparent.png';
 
 const Footer = () => {
-  const { store, portfolioDemo } = useStore();
+  const { store, portfolioDemo, loaded, configError } = useStore();
+  const publicPresentation = portfolioDemo || !loaded || !!configError;
   const wa = waLink(store);
   return (
     <footer className="footer">
@@ -15,7 +16,7 @@ const Footer = () => {
             <div className="logo-wrap footer-logo-wrap">
               <img className="footer-logo-img" src={logoImg} alt={store.name} />
             </div>
-            <p>{portfolioDemo ? 'Explore jewellery designs for celebrations and everyday styling.' : 'Beautiful rolled gold jewellery for weddings, festivals and everyday wear, carefully chosen and packed with love.'}</p>
+            <p>{publicPresentation ? 'Explore jewellery designs for celebrations and everyday styling.' : 'Beautiful rolled gold jewellery for weddings, festivals and everyday wear, carefully chosen and packed with love.'}</p>
             <div className="footer-contact">
               {store.phone && <a href={`tel:${store.phone.replace(/\s/g, '')}`}><Phone size={14} aria-hidden="true" /> <span>{store.phone}</span></a>}
               {store.email && <a href={`mailto:${store.email}`}><Mail size={14} aria-hidden="true" /> <span>{store.email}</span></a>}
@@ -38,9 +39,9 @@ const Footer = () => {
           <div className="footer-col">
             <h4>Help</h4>
             <ul>
-              <li><Link to="/shipping-returns">Shipping &amp; Returns</Link></li>
+              <li><Link to="/shipping-returns">{publicPresentation ? 'Order help' : 'Shipping & Returns'}</Link></li>
               <li><Link to="/care">Jewellery Care</Link></li>
-              <li><Link to="/orders">Track Order</Link></li>
+              <li><Link to="/orders">{publicPresentation ? 'My orders' : 'Track Order'}</Link></li>
               <li><Link to="/contact">Contact Us</Link></li>
               <li><Link to="/about">About Us</Link></li>
             </ul>
@@ -56,7 +57,7 @@ const Footer = () => {
         </div>
 
         <div className="footer-bottom">
-          <p>© {new Date().getFullYear()} {portfolioDemo ? 'Fashion Collections Atelier' : store.name}. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} {publicPresentation ? 'Fashion Collections Atelier' : store.name}. All rights reserved.</p>
           <div className="social-links">
             {wa && <a href={wa} target="_blank" rel="noreferrer" className="social-link" aria-label="WhatsApp"><MessageCircle size={15} /></a>}
             {store.instagram && <a href={store.instagram} target="_blank" rel="noreferrer" className="social-link" aria-label="Instagram"><Instagram size={15} /></a>}

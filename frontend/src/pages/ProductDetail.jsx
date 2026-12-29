@@ -19,7 +19,8 @@ export default function ProductDetail() {
   const [reviewForm, setReviewForm] = useState({ rating: 5, comment: '' });
   const [submitting, setSubmitting] = useState(false);
   const { addToCart, cart, user, showToast, toggleWishlist, isWishlisted } = useApp();
-  const { store, shipping, portfolioDemo } = useStore();
+  const { store, shipping, portfolioDemo, loaded, configError } = useStore();
+  const publicPresentation = portfolioDemo || !loaded || !!configError;
 
   useEffect(() => {
     const request=new AbortController();let alive=true;
@@ -232,9 +233,9 @@ export default function ProductDetail() {
             {/* Trust */}
             <div style={{ display: 'flex', gap: '1.5rem', flexWrap: 'wrap', padding: '1.25rem 0', borderTop: '1px solid var(--border)', marginTop: '0.5rem' }}>
               {[
-                [Shield, portfolioDemo ? 'Design details' : 'Quality checked'],
-                [Truck, portfolioDemo ? 'View checkout estimate' : `Free delivery above ₹${shipping.freeAbove}`],
-                [RefreshCw, portfolioDemo ? 'Order history' : `${store.returnDays}-day returns`]
+                [Shield, publicPresentation ? 'Design details' : 'Quality checked'],
+                [publicPresentation ? ShoppingBag : Truck, publicPresentation ? 'View checkout estimate' : `Free delivery above ₹${shipping.freeAbove}`],
+                [RefreshCw, publicPresentation ? 'Order history' : `${store.returnDays}-day returns`]
               ].map(([Icon, text]) => (
                 <div key={text} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                   <Icon size={13} color="var(--gold)" /> {text}

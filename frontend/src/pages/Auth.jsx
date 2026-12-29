@@ -138,7 +138,7 @@ export default function AuthPage() {
             <p>Continue without an account. Guest sessions and their orders expire after two hours.</p>
             <button type="button" className="btn btn-outline" onClick={startDemo} disabled={loading}>Continue as guest</button>
           </div>
-          <p className="shopper-auth-note">Checkout is simulated; no payments or shipments take place. <Link to="/terms">Terms</Link> · <Link to="/privacy">Privacy</Link></p>
+          <p className="shopper-auth-note"><Link to="/terms">Terms</Link> · <Link to="/privacy">Privacy</Link></p>
           <Link className="btn btn-ghost" to="/shop">Continue browsing</Link>
         </section>
       </div>

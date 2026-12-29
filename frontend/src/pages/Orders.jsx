@@ -37,7 +37,7 @@ export default function Orders() {
     <main className="section" style={{ paddingTop: '8rem', minHeight: '70vh' }}>
       <div className="container">
         <span className="label">Account</span>
-        <h1 className="display-md" style={{ margin: '1rem 0 2rem' }}>My Orders</h1>{portfolioDemo && <p className="portfolio-sample">Orders expire with your account. No payment or delivery occurs.</p>}
+        <h1 className="display-md" style={{ margin: '1rem 0 2rem' }}>My Orders</h1>{portfolioDemo && <p className="portfolio-sample">Orders expire with your account.</p>}
         {loading ? <div className="loading-screen"><div className="spinner" /></div> : !orders.length ? (
           <div className="card" style={{ padding: '2rem' }}>No orders yet. <Link to="/shop" style={{ color: 'var(--gold)' }}>Start shopping</Link>.</div>
         ) : orders.map((order) => {
@@ -48,8 +48,8 @@ export default function Orders() {
                 <div><strong style={{ color: 'var(--gold)' }}>{order.orderNumber}</strong><p style={{ color: 'var(--text-muted)' }}>{new Date(order.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</p></div>
                 <div style={{ textAlign: 'right' }}>
                   <strong>{inr(order.totalAmount)}</strong>
-                  <p style={{ color: COLORS[order.orderStatus] || 'var(--off-white)', fontWeight: 600 }}>{STATUS_LABEL[order.orderStatus]}</p>
-                  <small style={{ color: 'var(--text-muted)' }}>{order.paymentMethod === 'cod' ? (portfolioDemo ? 'Simulated COD' : order.paymentInfo?.status === 'paid' ? 'COD · paid' : 'Cash on delivery') : order.paymentInfo?.status === 'refunded' ? 'Refunded' : order.paymentInfo?.status === 'refund_pending' ? 'Refund awaiting confirmation' : order.paymentInfo?.status==='paid'?'Paid online':'Awaiting payment'}</small>
+                  <p style={{ color: COLORS[order.orderStatus] || 'var(--off-white)', fontWeight: 600 }}>{portfolioDemo && order.orderStatus==='placed' ? 'Recorded' : STATUS_LABEL[order.orderStatus]}</p>
+                  <small style={{ color: 'var(--text-muted)' }}>{order.paymentMethod === 'cod' ? (portfolioDemo ? 'Order preview' : order.paymentInfo?.status === 'paid' ? 'COD · paid' : 'Cash on delivery') : order.paymentInfo?.status === 'refunded' ? 'Refunded' : order.paymentInfo?.status === 'refund_pending' ? 'Refund awaiting confirmation' : order.paymentInfo?.status==='paid'?'Paid online':'Awaiting payment'}</small>
                 </div>
               </div>
               <div style={{ marginTop: '1rem', display: 'grid', gap: '0.6rem' }}>
@@ -60,7 +60,7 @@ export default function Orders() {
                   </div>
                 ))}
               </div>
-              {order.trackingNumber && <p style={{ marginTop: '1rem' }}>📦 {order.courier || 'Courier'} · Tracking: <strong>{order.trackingNumber}</strong></p>}
+              {!portfolioDemo && order.trackingNumber && <p style={{ marginTop: '1rem' }}>📦 {order.courier || 'Courier'} · Tracking: <strong>{order.trackingNumber}</strong></p>}
               <div style={{ marginTop: '1rem', display: 'flex', gap: '0.7rem', flexWrap: 'wrap' }}>
                 {['placed', 'confirmed'].includes(order.orderStatus) && <button className="btn btn-outline" onClick={() => cancel(order)}>Cancel order</button>}
                 {help && <a className="btn btn-ghost" href={help} target="_blank" rel="noreferrer">Need help? WhatsApp us</a>}
